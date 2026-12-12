@@ -1,0 +1,7 @@
+node_modules
+.tmp
+.git
+*.log
+coverage
+screenshots
+test-results

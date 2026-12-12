@@ -1,0 +1,31 @@
+{
+  "name": "turnierplaner",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Realtime tournament manager: 2er Schnapsen, Tischtennis, Drehfussball (Sails.js PWA)",
+  "keywords": [],
+  "dependencies": {
+    "@sailshq/lodash": "^3.10.6",
+    "bcryptjs": "^3.0.3",
+    "sails": "^1.5.18",
+    "sails-hook-orm": "^4.0.3",
+    "sails-hook-sockets": "^3.0.0",
+    "sails-postgresql": "^5.0.1"
+  },
+  "devDependencies": {
+    "eslint": "5.16.0"
+  },
+  "scripts": {
+    "start": "NODE_ENV=production bun app.js --port=1337 --migrate=alter",
+    "dev": "bun node_modules/sails/bin/sails.js lift --port=1337",
+    "lift": "bun node_modules/sails/bin/sails.js lift --port=1337",
+    "test": "bun test test/game-rules.test.js && bun test/api-smoke.mjs"
+  },
+  "main": "app.js",
+  "repository": {
+    "type": "git",
+    "url": "git://github.com/jonas/app.git"
+  },
+  "author": "jonas",
+  "license": ""
+}
