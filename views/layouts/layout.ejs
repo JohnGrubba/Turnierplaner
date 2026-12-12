@@ -9,6 +9,7 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
+  <script>document.documentElement.dataset.theme=(function(){try{return localStorage.getItem('tp-theme')||(window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){return 'light'}})();</script>
   <link rel="stylesheet" href="/styles/app.css">
 </head>
 <body>

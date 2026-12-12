@@ -94,6 +94,32 @@
   }
   TP.api = api;
 
+  // ---- theme (dark mode): stored choice wins, otherwise OS preference ----
+  function storedTheme() { try { return localStorage.getItem('tp-theme'); } catch (e) { return null; } }
+  function resolveTheme() {
+    var s = storedTheme();
+    if (s === 'dark' || s === 'light') return s;
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  TP.getTheme = function () { return document.documentElement.dataset.theme || resolveTheme(); };
+  function paintTheme() {
+    var dark = TP.getTheme() === 'dark';
+    var btn = $('theme-toggle');
+    if (btn) btn.textContent = dark ? '☀️' : '🌙';
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', dark ? '#0d1513' : '#0d6e64');
+  }
+  TP.applyTheme = function (th) {
+    document.documentElement.dataset.theme = th || resolveTheme();
+    paintTheme();
+  };
+  TP.toggleTheme = function () {
+    var next = TP.getTheme() === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('tp-theme', next); } catch (e) {}
+    TP.applyTheme(next);
+    if (TP.drawBracketLinks) TP.drawBracketLinks();
+  };
+
   function navigate(hash) { if (location.hash === hash) { route(); } else { location.hash = hash; } }
   TP.navigate = navigate;
 
@@ -250,6 +276,7 @@
       '</nav>' +
       '<div class="topbar-right">' +
       '<span id="install-slot"></span>' +
+      '<button class="icon-btn" id="theme-toggle" onclick="TP.toggleTheme()" title="Dark Mode ein-/ausschalten" aria-label="Dark Mode umschalten">' + (TP.getTheme() === 'dark' ? '☀️' : '🌙') + '</button>' +
       '<span class="live-dot off" id="socket-status" title="Echtzeit">Live</span>' +
       (u ? '<button class="btn small" onclick="TP.goNew()">+ Turnier</button>' : '') +
       (u ? '<button class="user-chip" onclick="TP.openProfile()" title="Mein Profil"><span class="avatar">' + esc(initials(u.name)) + '</span><span class="uname">' + esc(u.name) + '</span><span class="role-badge ' + esc(u.role) + '">' + (u.role === 'admin' ? 'Admin' : 'Manager') + '</span></button>' : '') +
@@ -260,7 +287,6 @@
         '<a href="#/players" class="' + (active === 'players' ? 'active' : '') + '"><span class="ic">👥</span>Spieler</a>' +
         '<a href="javascript:void(0)" onclick="TP.goNew()"><span class="ic">➕</span>Neu</a>' +
         (u.role === 'admin' ? '<a href="#/admin" class="' + (active === 'admin' ? 'active' : '') + '"><span class="ic">🔑</span>Benutzer</a>' : '') +
-        '<a href="javascript:void(0)" onclick="TP.openProfile()"><span class="ic">👤</span>Profil</a>' +
         '</nav>' : '') +
       '<main class="wrap" id="page"></main>';
   }
@@ -698,6 +724,13 @@
       navigator.serviceWorker.register('/sw.js').then(function (reg) { if (reg) reg.update(); }).catch(function () {});
     }
     window.addEventListener('hashchange', route);
+    TP.applyTheme();
+    try {
+      var mq = window.matchMedia('(prefers-color-scheme: dark)');
+      var onOsChange = function (e) { if (!storedTheme()) TP.applyTheme(e.matches ? 'dark' : 'light'); };
+      if (mq.addEventListener) mq.addEventListener('change', onOsChange);
+      else if (mq.addListener) mq.addListener(onOsChange);
+    } catch (e) {}
     TP.checkBuild();
     api('/api/auth/me').then(function (d) {
       state.user = d.user;

@@ -215,9 +215,10 @@
         var a = center(fromEl, true); var b = center(toEl, false);
         var dx = Math.max(24, (b.x - a.x) / 2);
         var done = fromEl.classList.contains('done');
+        var pendingStroke = document.documentElement.dataset.theme === 'dark' ? '#3d5a54' : '#c3d9d3';
         return '<path d="M ' + a.x.toFixed(1) + ' ' + a.y.toFixed(1) +
           ' C ' + (a.x + dx).toFixed(1) + ' ' + a.y.toFixed(1) + ', ' + (b.x - dx).toFixed(1) + ' ' + b.y.toFixed(1) + ', ' + b.x.toFixed(1) + ' ' + b.y.toFixed(1) +
-          '" fill="none" stroke="' + (done ? '#5da99a' : '#c3d9d3') + '" stroke-width="' + (done ? 2.5 : 2) + '"/>';
+          '" fill="none" stroke="' + (done ? '#5da99a' : pendingStroke) + '" stroke-width="' + (done ? 2.5 : 2) + '"/>';
       }
       var mode = inner.getAttribute('data-mode') || 'tree';
       var paths = '';
@@ -326,7 +327,7 @@
     var g = TP.GAMES[t.game] || {};
     var html = '';
     if (t.champion) {
-      html += '<div class="card" style="background:linear-gradient(135deg,#fff8e6,#fff);border-color:#f2d492;margin-bottom:16px;text-align:center">' +
+      html += '<div class="card champion-banner" style="margin-bottom:16px;text-align:center">' +
         '<div style="font-size:1.8rem">🏆</div><h2 style="margin-bottom:2px">' + esc(t.champion.name) + '</h2>' +
         '<p class="muted" style="margin:0">Turniersieger · ' + esc(g.label) + '</p>' +
         (t.podium && t.podium[0] && t.podium[0].prize > 0 ? '<p class="money" style="margin-top:6px">💰 ' + TP.money(t.podium[0].prize) + '</p>' : '') + '</div>';
@@ -484,7 +485,7 @@
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">' +
       '<span class="badge game-' + esc(t.game) + '">' + esc(g.icon || '') + ' ' + esc(t.gameLabel) + '</span>' +
       '<span class="badge status-' + esc(t.status) + '">' + esc(statusLabel(t.status)) + '</span>' + roleText +
-      (Number(t.prizePool) > 0 ? '<span class="badge" style="background:#fff6dd;color:#8a6100;border-color:#ffe1a1">💰 ' + TP.money(t.prizePool) + '</span>' : '') +
+      (Number(t.prizePool) > 0 ? '<span class="badge prize-badge">💰 ' + TP.money(t.prizePool) + '</span>' : '') +
       '</div>' +
       '<h1>' + esc(t.name) + '</h1>' +
       '<div class="sub">' + esc(TP.FORMATS[t.format] ? TP.FORMATS[t.format].label : t.format) + ' · ' +
