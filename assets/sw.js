@@ -1,5 +1,5 @@
 /* Turnierplaner service worker: app-shell caching, network-first for API. */
-const CACHE = 'turnierplaner-v1';
+const CACHE = 'turnierplaner-v3';
 const SHELL = [
   '/',
   '/styles/app.css',
@@ -31,6 +31,12 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
   // Never cache API or socket traffic (realtime must stay live)
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/socket.io') || url.pathname.startsWith('/__')) return;
+  // App code (JS/CSS) is always fetched fresh so stale bundles can never
+  // break realtime behaviour; cache is only an offline fallback.
+  if (url.pathname.startsWith('/js/') || url.pathname.startsWith('/styles/')) {
+    e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+    return;
+  }
   e.respondWith(
     fetch(e.request)
       .then((res) => {

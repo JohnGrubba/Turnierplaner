@@ -662,7 +662,7 @@ async function submitResult(tournament, match, sets, opts) {
     await assertOutcomeCanBeCleared(fresh.loserNextMatch);
     if (fresh.stage === 'grand-final') await assertOutcomeCanBeCleared(fresh.nextMatch);
   }
-  if (ev.winnerSide) {
+  if (ev.winnerSide && !opts.liveOnly) {
     // if previously propagated with a different outcome, targets will be overwritten by propagateOutcome
     const winnerId = ev.winnerSide === 1 ? fresh.player1 : fresh.player2;
     await Match.updateOne({ id: fresh.id }).set({

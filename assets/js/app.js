@@ -181,6 +181,13 @@
       io.socket.on('disconnect', function () {
         var el = $('socket-status'); if (el) el.classList.add('off');
       });
+      try { io.socket.on('reconnect', function () { subscribeRooms(); scheduleRefresh('tournament'); }); } catch (e) {}
+      // Mobile/background tabs often lose the socket silently: on return, re-join rooms and refresh once.
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') { subscribeRooms(); scheduleRefresh('tournament'); }
+      });
+      window.addEventListener('focus', function () { subscribeRooms(); scheduleRefresh('tournament'); });
+      window.addEventListener('pageshow', function () { subscribeRooms(); scheduleRefresh('tournament'); });
       io.socket.on('tournamentChanged', function () { scheduleRefresh('tournament'); });
       io.socket.on('tournamentsChanged', function () { scheduleRefresh('tournaments'); });
       io.socket.on('playersChanged', function () { scheduleRefresh('players'); });
@@ -597,7 +604,7 @@
     }
     // PWA service worker
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
-      navigator.serviceWorker.register('/sw.js').catch(function () {});
+      navigator.serviceWorker.register('/sw.js').then(function (reg) { if (reg) reg.update(); }).catch(function () {});
     }
     window.addEventListener('hashchange', route);
     api('/api/auth/me').then(function (d) {

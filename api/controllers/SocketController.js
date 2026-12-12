@@ -24,6 +24,7 @@ module.exports = {
         if (t) rooms.push('tournament-' + t.id);
       }
       for (const room of rooms) sails.sockets.join(req.socket, room);
+      sails.log.debug('[socket] subscribed rooms:', rooms.join(','));
       return res.json({ ok: true, rooms });
     } catch (e) {
       return res.json({ ok: false });

@@ -84,6 +84,8 @@ check('TT deuce 12:10 accepted, done', r.status===200 && r.data.tournament.match
 gm = tt.matches[1];
 r = await req('POST',`/api/matches/${gm.id}/result`,{sets:[{s1:5,s2:3}], live:true});
 check('TT live partial saved', r.status===200 && r.data.tournament.matches.find(m=>m.id===gm.id).status==='live', JSON.stringify(r.data).slice(0,200));
+r = await req('POST',`/api/matches/${gm.id}/result`,{sets:[{s1:11,s2:3},{s1:11,s2:3},{s1:11,s2:3}], live:true, liveOnly:true});
+check('TT liveOnly autosave keeps match LIVE (not done) even at decided score', r.status===200 && r.data.tournament.matches.find(m=>m.id===gm.id).status==='live' && !r.data.tournament.matches.find(m=>m.id===gm.id).winner, JSON.stringify(r.data.tournament.matches.find(m=>m.id===gm.id)).slice(0,200));
 r = await req('POST',`/api/matches/${gm.id}/result`,{sets:[{s1:11,s2:3},{s1:11,s2:3},{s1:11,s2:3}]});
 check('TT live finished', r.status===200 && r.data.tournament.matches.find(m=>m.id===gm.id).status==='done');
 // clear result

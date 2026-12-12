@@ -55,7 +55,7 @@ module.exports = {
     try {
       const { match, tournament } = await loadMatchForUser(req, res);
       const body = req.body || {};
-      await TournamentEngine.submitResult(tournament, match, body.sets || [], { live: !!body.live });
+      await TournamentEngine.submitResult(tournament, match, body.sets || [], { live: !!body.live || !!body.liveOnly, liveOnly: !!body.liveOnly });
       const detail = await TournamentAccess.loadDetail(tournament.id, req.currentUser);
       TournamentEngine.broadcastTournament(tournament.id, 'matchChanged');
       return res.json({ tournament: detail });
