@@ -76,6 +76,22 @@ function detail(t, opts) {
 
   const matchesRaw = (opts.matches || []).map(rawMatch);
   const matches = (opts.matches || []).map((m) => normalizeMatch(m, playerMap));
+  if (t.game === 'schnapsen') {
+    // score = Bummerl points derived from the entered Augen per Partie
+    matches.forEach((m) => {
+      if (!m.sets || !m.sets.length) return;
+      let b1 = 0; let b2 = 0; let any = false;
+      m.sets.forEach((s) => {
+        const hi = Math.max(s.s1, s.s2); const lo = Math.min(s.s1, s.s2);
+        if (hi >= 66 && lo < 66) {
+          any = true;
+          const award = lo === 0 ? 3 : (lo < 33 ? 2 : 1);
+          if (s.s1 > s.s2) b1 += award; else b2 += award;
+        }
+      });
+      if (any) { m.score1 = b1; m.score2 = b2; }
+    });
+  }
   const standings = TournamentEngine.computeStandings(t, matchesRaw, playerMap);
 
   let championId = TournamentEngine.computeChampion(t, matchesRaw);

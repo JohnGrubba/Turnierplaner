@@ -103,7 +103,7 @@
       if (!rows.length) return;
       html += '<h3 style="margin:12px 0 8px">' + (gk === 'Liga' ? 'Liga' : 'Gruppe ' + esc(gk)) + '</h3>' +
         '<div class="table-wrap"><table><thead><tr><th>#</th><th>Spieler</th><th class="num">Sp</th><th class="num">Pkt</th><th class="num">S–N</th>' +
-        '<th class="num">' + (t.game === 'tischtennis' ? 'Sätze' : g.setNounPlural) + '</th><th class="num">' + unitHeader + '</th><th>Form</th></tr></thead><tbody>' +
+        '<th class="num">' + (t.game === 'schnapsen' ? 'Bummerl' : (t.game === 'tischtennis' ? 'Sätze' : g.setNounPlural)) + '</th><th class="num">' + unitHeader + '</th><th>Form</th></tr></thead><tbody>' +
         rows.map(function (r) {
           var qual = t.format === 'group-knockout' && r.rank <= (parseInt(fc.advancePerGroup, 10) || 2) && (hasKnockout || groupComplete);
           return '<tr' + (qual ? ' class="qual"' : '') + '><td><b>' + r.rank + '</b></td>' +
@@ -112,7 +112,7 @@
             '<td class="num">' + r.setsWon + ':' + r.setsLost + '</td><td class="num">' + r.pointsFor + ':' + r.pointsAgainst + '</td>' +
             '<td>' + (r.form || []).slice(-5).map(function (f) { return '<span class="form-dot ' + f + '">' + f + '</span>'; }).join('') + '</td></tr>';
         }).join('') + '</tbody></table></div>' +
-        '<p class="small muted" style="margin-top:6px">Sortierung: Punkte → Siege → Satzdifferenz → Punktedifferenz → Direktvergleich. ' +
+        '<p class="small muted" style="margin-top:6px">Sortierung: Punkte → Siege → ' + (t.game === 'schnapsen' ? 'Bummerldifferenz' : (t.game === 'tischtennis' ? 'Satzdifferenz' : 'Spieldifferenz')) + ' → Punktedifferenz → Direktvergleich. ' +
         'Sieg = ' + t.scoringConfig.pointsWin + ' Pkt., Niederlage = ' + t.scoringConfig.pointsLoss + ' Pkt.</p>';
     });
     return html;
@@ -255,7 +255,7 @@
 
     var rights = t.formatConfig && t.scoringConfig ? '' : '';
     html += '<div class="help-box" style="margin-top:14px"><b>So wird gewertet (' + esc(g.label) + '):</b> ' + g.help.replace(/<[^>]+>/g, '') +
-      ' Matchziel: zuerst <b>' + t.scoringConfig.setsToWin + '</b> ' + (t.game === 'tischtennis' ? 'Sätze' : 'Spiele') + ' gewinnen. In Tabellen: Sieg = ' + t.scoringConfig.pointsWin + ' Pkt.</div>';
+      ' Matchziel: zuerst <b>' + t.scoringConfig.setsToWin + '</b> ' + (t.game === 'schnapsen' ? 'Bummerl' : (t.game === 'tischtennis' ? 'Sätze' : 'Spiele')) + ' gewinnen. In Tabellen: Sieg = ' + t.scoringConfig.pointsWin + ' Pkt.</div>';
 
     var next = (t.matches || []).filter(function (m) { return m.status === 'live' || (m.status === 'ready' && m.player1 && m.player2); }).slice(0, 6);
     if (next.length) {
@@ -646,7 +646,12 @@
     sets.forEach(function (s) {
       if (s.s1 === '' || s.s1 === null || s.s2 === '' || s.s2 === null) return;
       if (!clientComplete(t, s.s1, s.s2)) return;
-      if (Number(s.s1) > Number(s.s2)) w1++; else w2++;
+      var award = 1;
+      if (t.game === 'schnapsen') {
+        var loser = Math.min(Number(s.s1), Number(s.s2));
+        award = loser === 0 ? 3 : (loser < 33 ? 2 : 1);
+      }
+      if (Number(s.s1) > Number(s.s2)) w1 += award; else w2 += award;
     });
     return [w1, w2];
   }
@@ -675,8 +680,8 @@
       '<div class="score-head"><div><div class="pn">' + esc(m.player1Name || 'Spieler 1') + '</div><div class="big-score" style="font-size:1.6rem;font-weight:900">' + wins[0] + '</div><div class="small muted">' + g.setNounPlural + '</div></div>' +
       '<div class="vs">gegen</div>' +
       '<div><div class="pn">' + esc(m.player2Name || 'Spieler 2') + '</div><div class="big-score" style="font-size:1.6rem;font-weight:900">' + wins[1] + '</div><div class="small muted">' + g.setNounPlural + '</div></div></div>' +
-      '<p class="small muted">' + esc(m.stageLabel || '') + ' · Ziel: zuerst <b>' + need + '</b> ' + (t.game === 'tischtennis' ? 'Sätze' : 'Spiele') + ' gewinnen. ' +
-      (t.game === 'schnapsen' ? 'Partie bis 66 Punkte.' : t.game === 'tischtennis' ? 'Satz bis 11, Verlängerung um 2.' : 'Spiel bis ' + t.scoringConfig.setTarget + ' Tore.') +
+      '<p class="small muted">' + esc(m.stageLabel || '') + ' · Ziel: zuerst <b>' + need + '</b> ' + (t.game === 'schnapsen' ? 'Bummerl' : (t.game === 'tischtennis' ? 'Sätze' : 'Spiele')) + ' gewinnen. ' +
+      (t.game === 'schnapsen' ? 'Partie bis 66 Augen: Verlierer 33+ = 1 Bummerl, unter 33 = 2 (Schneider), 0 = 3 (Schwarz).' : t.game === 'tischtennis' ? 'Satz bis 11, Verlängerung um 2.' : 'Spiel bis ' + t.scoringConfig.setTarget + ' Tore.') +
       ' Beispiel: ' + esc(g.example) + '</p>' +
       '<h4 style="margin-top:12px">' + (t.game === 'tischtennis' ? 'Sätze' : 'Spiele') + ' eintragen</h4>' +
       '<div class="small muted" style="display:grid;grid-template-columns:86px 1fr 28px 1fr;gap:8px;margin-bottom:6px"><span></span><span class="center">' + esc(m.player1Name || 'Spieler 1') + '</span><span></span><span class="center">' + esc(m.player2Name || 'Spieler 2') + '</span></div>' +
@@ -796,7 +801,7 @@
       (played ? '<p class="small muted">Nach dem ersten Ergebnis sind die Regeln gesperrt (fairnesshalber).</p>' : '') +
       '<div class="form-grid">' +
       '<div class="field"><label for="ed-target">Ziel pro ' + g.setNoun + '</label><input id="ed-target" type="number" min="1" value="' + t.scoringConfig.setTarget + '"' + (played || t.game === 'schnapsen' ? ' disabled' : '') + '></div>' +
-      '<div class="field"><label for="ed-towin">Matchziel (Satzgewinne)</label><input id="ed-towin" type="number" min="1" max="7" value="' + t.scoringConfig.setsToWin + '"' + (played ? ' disabled' : '') + '></div>' +
+      '<div class="field"><label for="ed-towin">' + (t.game === 'schnapsen' ? 'Bummerl-Ziel (fix)' : 'Matchziel (Satzgewinne)') + '</label><input id="ed-towin" type="number" min="1" max="7" value="' + t.scoringConfig.setsToWin + '"' + (played || t.game === 'schnapsen' ? ' disabled' : '') + '></div>' +
       '<div class="field"><label for="ed-pw">Punkte bei Sieg (Gruppe)</label><input id="ed-pw" type="number" min="0" step="1" value="' + t.scoringConfig.pointsWin + '"' + (played ? ' disabled' : '') + '></div>' +
       '<div class="field"><label for="ed-pl">Punkte bei Niederlage</label><input id="ed-pl" type="number" min="0" step="1" value="' + t.scoringConfig.pointsLoss + '"' + (played ? ' disabled' : '') + '></div></div>' +
       '<div class="field"><label for="ed-status">Status</label><select id="ed-status">' +

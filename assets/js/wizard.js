@@ -47,8 +47,8 @@
     }
     // sync scoring sub-object
     w.scoring = {
-      setTarget: parseInt(w.scoring_setTarget, 10) || TP.GAMES[w.game].defaults.setTarget,
-      setsToWin: parseInt(w.scoring_setsToWin, 10) || TP.GAMES[w.game].defaults.setsToWin,
+      setTarget: w.game === 'schnapsen' ? 66 : (parseInt(w.scoring_setTarget, 10) || TP.GAMES[w.game].defaults.setTarget),
+      setsToWin: w.game === 'schnapsen' ? 7 : (parseInt(w.scoring_setsToWin, 10) || TP.GAMES[w.game].defaults.setsToWin),
       pointsWin: w.scoring_pointsWin === undefined || w.scoring_pointsWin === '' ? 2 : Number(w.scoring_pointsWin),
       pointsLoss: w.scoring_pointsLoss === undefined || w.scoring_pointsLoss === '' ? 0 : Number(w.scoring_pointsLoss),
     };
@@ -126,11 +126,13 @@
       '<div class="field"><label for="wz-setTarget">' + (w.game === 'drehfussball' ? 'Toreziel pro Spiel' : w.game === 'schnapsen' ? 'Punkteziel pro Partie (fix 66)' : 'Punkteziel pro Satz') + '</label>' +
       '<input id="wz-setTarget" type="number" min="1" value="' + esc(w.scoring.setTarget) + '"' + (w.game === 'schnapsen' ? ' disabled' : '') + '>' +
       '<div class="hint">' + (w.game === 'schnapsen' ? 'Beim Schnapsen endet jede Partie bei 66 Punkten.' : w.game === 'tischtennis' ? 'Verlängerung um 2 bei Gleichstand ist fest eingestellt.' : 'Üblich sind 5 Tore (schnell) oder 10 Tore (lang).') + '</div></div>' +
-      '<div class="field"><label for="wz-setsToWin">Match gewinnt, wer zuerst … ' + (w.game === 'tischtennis' ? 'Sätze' : 'Spiele') + ' gewinnt</label>' +
+      (w.game === 'schnapsen'
+        ? '<div class="field"><label for="wz-setsToWin">Match gewinnt, wer zuerst … Bummerl gewinnt</label><input id="wz-setsToWin" type="text" value="7 Bummerl (fix)" disabled><div class="hint">Bummerlwertung: Partie-Sieg = 1 Punkt (Verlierer 33+ Augen), 2 Punkte unter 33 („Schneider“), 3 Punkte bei 0 Augen („Schwarz“).</div></div>'
+        : '<div class="field"><label for="wz-setsToWin">Match gewinnt, wer zuerst … ' + (w.game === 'tischtennis' ? 'Sätze' : 'Spiele') + ' gewinnt</label>' +
       '<select id="wz-setsToWin">' + [1, 2, 3, 4].map(function (n) {
         var bo = n === 1 ? 'Einzelspiel' : 'Best of ' + (n * 2 - 1);
         return '<option value="' + n + '"' + (String(w.scoring.setsToWin) === String(n) ? ' selected' : '') + '>' + n + ' · ' + bo + '</option>';
-      }).join('') + '</select></div>' +
+      }).join('') + '</select></div>') +
       '<div class="field"><label for="wz-pointsWin">Gruppenpunkte bei Sieg</label><select id="wz-pointsWin">' +
       [1, 2, 3].map(function (n) { return '<option value="' + n + '"' + (String(w.scoring.pointsWin) === String(n) ? ' selected' : '') + '>' + n + ' Punkte</option>'; }).join('') + '</select>' +
       '<div class="hint">Für Tabellen in Gruppen- und Ligaphase. Standard 2 (Tischtennis-üblich).</div></div>' +
@@ -242,7 +244,7 @@
       '<div class="k"><span>Modus</span><b>' + esc(fmt.label) + '</b></div>' +
       '<div class="k"><span>Teilnehmer</span><b>' + c.total + '</b></div>' +
       '<div class="k"><span>Setzreihenfolge</span><b>' + (w.seeding === 'random' ? 'Zufällig' : w.seeding === 'name' ? 'Alphabetisch' : 'Wie ausgewählt') + '</b></div>' +
-      '<div class="k"><span>Matchziel</span><b>Zuerst ' + w.scoring.setsToWin + ' ' + (w.game === 'tischtennis' ? 'Sätze' : 'Spiele') + '</b></div>' +
+      '<div class="k"><span>Matchziel</span><b>' + (w.game === 'schnapsen' ? 'Zuerst 7 Bummerl (fix)' : 'Zuerst ' + w.scoring.setsToWin + ' ' + (w.game === 'tischtennis' ? 'Sätze' : 'Spiele')) + '</b></div>' +
       '<div class="k"><span>pro ' + g.setNoun + '</span><b>bis ' + w.scoring.setTarget + ' ' + g.unit + '</b></div>' +
       '<div class="k"><span>Preisgeld</span><b>' + TP.money(pool) + '</b></div>' +
       '<div class="k"><span>Startgeld</span><b>' + TP.money(Number(w.entryFee) || 0) + '</b></div>' +
@@ -299,13 +301,14 @@
   TP.wzCollect = function () { collect(); };
 
   TP.wzGameChanged = function () {
-    collect();
+    var prevGame = TP.state.wizard.game;
+    collect(); // collect() already syncs w.game from the checked radio
     var chosen = document.querySelector('input[name=wz-game]:checked');
-    if (chosen && chosen.value !== TP.state.wizard.game) {
+    if (chosen && chosen.value !== prevGame) {
       TP.state.wizard.game = chosen.value;
       applyGameDefaults();
-      renderStep();
-    } else renderStep();
+    }
+    renderStep();
   };
   TP.wzFormatChanged = function () { collect(); renderStep(); };
 

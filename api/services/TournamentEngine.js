@@ -238,8 +238,15 @@ function computeStandings(tournament, matches, playerMap) {
     sets.forEach((s) => {
       r1.pointsFor += s.s1; r1.pointsAgainst += s.s2;
       r2.pointsFor += s.s2; r2.pointsAgainst += s.s1;
-      if (s.s1 > s.s2) { r1.setsWon++; r2.setsLost++; }
-      else if (s.s2 > s.s1) { r2.setsWon++; r1.setsLost++; }
+      // Schnapsen: setsWon/Lost carry Bummerl points (tie-break = Bummerldifferenz)
+      let award1 = 1; let award2 = 1;
+      if (tournament.game === 'schnapsen') {
+        const loser = Math.min(s.s1, s.s2);
+        const award = loser === 0 ? 3 : (loser < 33 ? 2 : 1);
+        award1 = award; award2 = award;
+      }
+      if (s.s1 > s.s2) { r1.setsWon += award1; r2.setsLost += award2; }
+      else if (s.s2 > s.s1) { r2.setsWon += award2; r1.setsLost += award1; }
     });
     if (m.winner && String(m.winner) === String(m.player1)) {
       r1.won++; r2.lost++; r1.points += cfg.pointsWin; r2.points += cfg.pointsLoss;

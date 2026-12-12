@@ -5,7 +5,7 @@ global.GameRules = GameRules;
 import TournamentEngine from '../api/services/TournamentEngine.js';
 
 const TT = { setTarget: 11, winByTwo: true, setsToWin: 3, pointsWin: 2, pointsLoss: 0 };
-const SN = { setTarget: 66, winByTwo: false, setsToWin: 2, pointsWin: 2, pointsLoss: 0 };
+const SN = { setTarget: 66, winByTwo: false, setsToWin: 7, pointsWin: 2, pointsLoss: 0 };
 const DF = { setTarget: 5, winByTwo: false, setsToWin: 2, pointsWin: 2, pointsLoss: 0 };
 
 describe('Tischtennis', () => {
@@ -36,17 +36,29 @@ describe('Tischtennis', () => {
   });
 });
 
-describe('2er Schnapsen', () => {
-  test('66:47 + 52:66 + 66:30 = 2:1', () => {
-    const r = GameRules.evaluateSets('schnapsen', SN, [{s1:66,s2:47},{s1:52,s2:66},{s1:66,s2:30}]);
-    expect(r.valid).toBe(true); expect(r.wins1).toBe(2); expect(r.wins2).toBe(1); expect(r.winnerSide).toBe(1);
+describe('2er Schnapsen (Bummerl, fix 7)', () => {
+  test('Bummerlwertung: 33+ = 1, unter 33 = 2 (Schneider), 0 = 3 (Schwarz)', () => {
+    const r = GameRules.evaluateSets('schnapsen', SN, [{s1:66,s2:47},{s1:52,s2:66},{s1:66,s2:30},{s1:66,s2:0},{s1:66,s2:40}]);
+    expect(r.setAwards).toEqual([1, 1, 2, 3, 1]);
+    expect(r.wins1).toBe(7); expect(r.wins2).toBe(1); expect(r.winnerSide).toBe(1); expect(r.valid).toBe(true);
+  });
+  test('two partie wins are NOT enough anymore (Bummerl 3:0 < 7)', () => {
+    const sets = [{s1:66,s2:47},{s1:70,s2:20}];
+    expect(GameRules.evaluateSets('schnapsen', SN, sets).valid).toBe(false);
+    const live = GameRules.evaluateSets('schnapsen', SN, sets, { allowUnfinished: true });
+    expect(live.valid).toBe(true); expect(live.winnerSide).toBe(null); expect(live.wins1).toBe(3);
+  });
+  test('no partie after reaching 7 Bummerl', () => {
+    const r = GameRules.evaluateSets('schnapsen', SN, [{s1:66,s2:0},{s1:66,s2:0},{s1:66,s2:40},{s1:66,s2:40}]);
+    expect(r.valid).toBe(false);
   });
   test('both >= 66 invalid; neither finished invalid', () => {
     expect(GameRules.evaluateSets('schnapsen', SN, [{s1:66,s2:66},{s1:66,s2:0}]).valid).toBe(false);
     expect(GameRules.evaluateSets('schnapsen', SN, [{s1:60,s2:40},{s1:66,s2:0}]).valid).toBe(false);
   });
-  test('target forced to 66', () => {
-    expect(GameRules.normalizeScoring('schnapsen', { setTarget: 10 }).setTarget).toBe(66);
+  test('target 66 and Bummerl-Ziel 7 are forced (fix)', () => {
+    const cfg = GameRules.normalizeScoring('schnapsen', { setTarget: 10, setsToWin: 2 });
+    expect(cfg.setTarget).toBe(66); expect(cfg.setsToWin).toBe(7); expect(cfg.bummerlTarget).toBe(7);
   });
   test('live partial 40:30 ok', () => {
     expect(GameRules.evaluateSets('schnapsen', SN, [{s1:40,s2:30}], { allowPartialLast: true, allowUnfinished: true }).valid).toBe(true);

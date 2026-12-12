@@ -151,7 +151,9 @@ r = await req('POST',`/api/matches/${sm.id}/result`,{sets:[{s1:66,s2:66}]});
 check('schnapsen 66:66 rejected', r.status===400, JSON.stringify(r.data).slice(0,140));
 // valid schnapsen 2:0
 r = await req('POST',`/api/matches/${sm.id}/result`,{sets:[{s1:66,s2:47},{s1:70,s2:20}]});
-check('schnapsen valid 66:47,70:20 done', r.status===200, JSON.stringify(r.data).slice(0,160));
+check('schnapsen 2 partie wins = 3 Bummerl, NOT finished (400)', r.status===400, JSON.stringify(r.data).slice(0,160));
+r = await req('POST',`/api/matches/${sm.id}/result`,{sets:[{s1:66,s2:47},{s1:70,s2:20},{s1:66,s2:0},{s1:66,s2:40}]});
+check('schnapsen Bummerl 1+2+3+1=7 done', r.status===200 && r.data.tournament.matches.find(m=>m.id===sm.id).score1===7, JSON.stringify(r.data).slice(0,200));
 
 // --- Drehfussball double elimination 8 ---
 r = await req('POST','/api/tournaments',{
