@@ -24,14 +24,14 @@
     var w = TP.state.wizard; if (!w) return;
     var set = function (id, key) { var el = $(id); if (el) w[key] = el.value; };
     set('wz-name', 'name');
-    if ($('wz-game')) { var g = document.querySelector('input[name=wz-game]:checked'); if (g) w.game = g.value; }
-    if ($('wz-format')) { var f = document.querySelector('input[name=wz-format]:checked'); if (f) w.format = f.value; }
+    var g = document.querySelector('input[name=wz-game]:checked'); if (g) w.game = g.value;
+    var f = document.querySelector('input[name=wz-format]:checked'); if (f) w.format = f.value;
     set('wz-groupSize', 'groupSize'); set('wz-advance', 'advancePerGroup');
     set('wz-playoffSize', 'playoffSize');
     set('wz-setTarget', 'scoring_setTarget'); set('wz-setsToWin', 'scoring_setsToWin');
     set('wz-pointsWin', 'scoring_pointsWin'); set('wz-pointsLoss', 'scoring_pointsLoss');
     if ($('wz-newnames')) w.newNames = $('wz-newnames').value;
-    if ($('wz-seeding')) { var s = document.querySelector('input[name=wz-seeding]:checked'); if (s) w.seeding = s.value; }
+    var s = document.querySelector('input[name=wz-seeding]:checked'); if (s) w.seeding = s.value;
     set('wz-date', 'scheduledDate'); set('wz-venue', 'venue'); set('wz-entry', 'entryFee'); set('wz-pool', 'prizePool');
     set('wz-desc', 'description');
     if ($('wz-third')) w.includeThirdPlace = $('wz-third').checked;
