@@ -97,7 +97,45 @@
   function navigate(hash) { if (location.hash === hash) { route(); } else { location.hash = hash; } }
   TP.navigate = navigate;
 
-  function closeModal() { var r = $('modal-root'); if (r) r.innerHTML = ''; }
+  function closeModal() {
+    var r = $('modal-root'); if (r) r.innerHTML = '';
+    if (TP._pendingReloadVersion) {
+      var v = TP._pendingReloadVersion;
+      TP._pendingReloadVersion = null;
+      reloadBusted(v);
+    }
+  }
+  function reloadBusted(version) {
+    var url = location.pathname + '?v=' + encodeURIComponent(version) + location.hash;
+    location.href = url;
+  }
+  // Stale-client self-heal: compare server bundle version with the one stored
+  // for this tab session. On mismatch (new deploy while this tab was open, or
+  // a stale cache bundle), reload once with a cache-buster — after closing any
+  // open dialog so no input is lost.
+  TP.checkBuild = function () {
+    return fetch('/api/version', { credentials: 'same-origin' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || !d.version) return;
+        var stored = null;
+        try { stored = sessionStorage.getItem('tp-build'); } catch (e) {}
+        if (!stored) {
+          try { sessionStorage.setItem('tp-build', d.version); } catch (e) {}
+          return;
+        }
+        if (stored !== d.version) {
+          try { sessionStorage.setItem('tp-build', d.version); } catch (e) {}
+          var root = document.getElementById('modal-root');
+          if (root && root.innerHTML) {
+            TP._pendingReloadVersion = d.version;
+          } else {
+            reloadBusted(d.version);
+          }
+        }
+      })
+      .catch(function () {});
+  };
   TP.closeModal = closeModal;
   function openModal(html) {
     var r = $('modal-root'); if (!r) return;
@@ -179,6 +217,7 @@
         var el = $('socket-status');
         if (el) el.classList.remove('off');
         subscribeRooms();
+        TP.checkBuild();
       });
       io.socket.on('disconnect', function () {
         var el = $('socket-status'); if (el) el.classList.add('off');
@@ -230,17 +269,50 @@
   // Scroll semantics: only real navigation (hashchange -> route()) scrolls to top.
   // Every re-render after a change (socket refresh, save actions, tab switches)
   // preserves the current scroll position.
+  var lastUserScrollAt = 0;
+  window.addEventListener('scroll', function () { lastUserScrollAt = Date.now(); }, { passive: true });
+  function restoreScrollAndFocus(y, focusInfo) {
+    // restore may run before late layout settles; re-apply briefly, but never
+    // fight a manual scroll the user performed in the meantime
+    var attempts = 0;
+    (function apply() {
+      attempts++;
+      if (Date.now() - lastUserScrollAt > 300) window.scrollTo(0, y);
+      if (attempts < 3) requestAnimationFrame(apply);
+    })();
+    setTimeout(function () {
+      if (Date.now() - lastUserScrollAt > 300 && Math.abs((window.scrollY || 0) - y) > 2) window.scrollTo(0, y);
+    }, 120);
+    if (focusInfo && focusInfo.id) {
+      requestAnimationFrame(function () {
+        var el = document.getElementById(focusInfo.id);
+        if (el && document.activeElement !== el) {
+          try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) {} }
+          try {
+            if (typeof el.setSelectionRange === 'function' && focusInfo.start !== null && focusInfo.start !== undefined) {
+              el.setSelectionRange(focusInfo.start, focusInfo.end);
+            }
+          } catch (e) {}
+        }
+      });
+    }
+  }
   function setPage(html) {
     var p = $('page'); if (!p) return;
     var toTop = !!TP._scrollTopNext;
     TP._scrollTopNext = false;
     var y = window.scrollY || 0;
+    var focusInfo = null;
+    var ae = document.activeElement;
+    if (!toTop && ae && p.contains(ae) && ae.id) {
+      focusInfo = { id: ae.id, start: null, end: null };
+      try { focusInfo.start = ae.selectionStart; focusInfo.end = ae.selectionEnd; } catch (e) {}
+    }
     p.innerHTML = html;
     if (toTop) {
       window.scrollTo(0, 0);
     } else {
-      window.scrollTo(0, y);
-      requestAnimationFrame(function () { window.scrollTo(0, y); });
+      restoreScrollAndFocus(y, focusInfo);
     }
   }
   TP.setPage = setPage;
@@ -626,6 +698,7 @@
       navigator.serviceWorker.register('/sw.js').then(function (reg) { if (reg) reg.update(); }).catch(function () {});
     }
     window.addEventListener('hashchange', route);
+    TP.checkBuild();
     api('/api/auth/me').then(function (d) {
       state.user = d.user;
       setupSocket(); subscribeRooms();

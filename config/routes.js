@@ -7,6 +7,8 @@ module.exports.routes = {
   '/admin': { view: 'pages/homepage' },
   '/tournaments/new': { view: 'pages/homepage' },
 
+  'GET /api/version': { controller: 'VersionController', action: 'index' },
+
   // Auth
   'POST /api/auth/login': { controller: 'AuthController', action: 'login' },
   'POST /api/auth/logout': { controller: 'AuthController', action: 'logout' },

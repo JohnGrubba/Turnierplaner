@@ -23,6 +23,7 @@ module.exports.policies = {
   MatchController: {
     '*': 'isAuthenticated',
   },
+  VersionController: { '*': true },
   SocketController: {
     subscribe: true, // rooms are validated inside the action
   },

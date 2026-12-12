@@ -1,5 +1,5 @@
 /* Turnierplaner service worker: app-shell caching, network-first for API. */
-const CACHE = 'turnierplaner-v3';
+const CACHE = 'turnierplaner-v4';
 const SHELL = [
   '/',
   '/styles/app.css',
