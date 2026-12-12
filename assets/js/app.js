@@ -473,16 +473,16 @@
       var archived = list.filter(function (p) { return p.archived; });
       var rows = function (arr) {
         if (!arr.length) return '';
-        return '<div class="table-wrap" style="margin-bottom:14px"><table><thead><tr><th>Spieler</th><th>Verein / Team</th><th class="num">Spiele</th><th></th></tr></thead><tbody>' +
+        return '<div class="table-wrap" style="margin-bottom:14px"><table class="fit-table players-table"><thead><tr><th>Spieler</th><th class="hide-sm">Verein / Team</th><th class="num">Spiele</th><th></th></tr></thead><tbody>' +
           arr.map(function (p) {
             return '<tr' + (p.archived ? ' style="opacity:.6"' : '') + '><td><b>' + esc(p.name) + '</b>' +
               (p.nickname ? ' <span class="muted small">„' + esc(p.nickname) + '“</span>' : '') +
               (p.archived ? ' <span class="badge">archiviert</span>' : '') +
               (p.notes ? '<div class="small muted">' + esc(p.notes) + '</div>' : '') + '</td>' +
-              '<td>' + esc(p.club || '—') + '</td><td class="num">' + (p.matchCount || 0) + '</td>' +
+              '<td class="hide-sm">' + esc(p.club || '—') + '</td><td class="num">' + (p.matchCount || 0) + '</td>' +
               '<td class="num" style="white-space:nowrap">' +
               '<button class="btn secondary small" onclick="TP.openPlayerModal(' + p.id + ')">Bearbeiten</button> ' +
-              '<button class="btn danger small" onclick="TP.deletePlayer(' + p.id + ')">' + (p.matchCount > 0 ? 'Archivieren' : 'Löschen') + '</button></td></tr>';
+              '<button class="btn danger small" onclick="TP.deletePlayer(' + p.id + ')"><span class="lbl-full">' + (p.matchCount > 0 ? 'Archivieren' : 'Löschen') + '</span><span class="lbl-short">✕</span></button></td></tr>';
           }).join('') + '</tbody></table></div>';
       };
       setPage(
@@ -570,12 +570,12 @@
         '<div class="hint">Gib dem neuen Benutzer das Startpasswort weiter – er kann es später im Profil ändern.</div></div>' +
         '<button class="btn full">Benutzer anlegen</button></form></div>' +
         '<div class="card" style="padding:0;overflow:hidden"><div style="padding:16px 18px 0"><h3>Konten (' + users.length + ')</h3></div>' +
-        '<div class="table-wrap" style="border:none;border-radius:0"><table style="min-width:0"><thead><tr><th>Benutzer</th><th>Rolle</th><th>Status</th><th></th></tr></thead><tbody>' +
+        '<div class="table-wrap" style="border:none;border-radius:0"><table class="fit-table admin-table" style="min-width:0"><thead><tr><th>Benutzer</th><th>Rolle</th><th class="hide-sm">Status</th><th></th></tr></thead><tbody>' +
         users.map(function (u) {
           var isMe = String(u.id) === String(state.user.id);
           return '<tr><td><b>' + esc(u.name) + '</b>' + (isMe ? ' <span class="badge shared">Du</span>' : '') + '<div class="small muted">' + esc(u.email) + '</div></td>' +
             '<td><span class="role-badge ' + esc(u.role) + '">' + (u.role === 'admin' ? 'Admin' : 'Manager') + '</span><div class="small muted">' + (u.tournamentCount || 0) + ' Turniere</div></td>' +
-            '<td>' + (u.disabled ? '<span class="badge" style="background:#fee2e2;color:#b91c1c">Deaktiviert</span>' : '<span class="badge status-active">Aktiv</span>') + '</td>' +
+            '<td class="hide-sm">' + (u.disabled ? '<span class="badge" style="background:#fee2e2;color:#b91c1c">Deaktiviert</span>' : '<span class="badge status-active">Aktiv</span>') + '</td>' +
             '<td class="num" style="white-space:nowrap"><button class="btn secondary small" onclick="TP.openUserModal(' + u.id + ')">Bearbeiten</button> ' +
             (isMe ? '' : '<button class="btn danger small" onclick="TP.deleteUser(' + u.id + ')">Löschen</button>') + '</td></tr>';
         }).join('') + '</tbody></table></div></div></div>'

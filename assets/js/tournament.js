@@ -65,10 +65,15 @@
     }
     var actions = '';
     if (can && m.player1 && m.player2 && m.status !== 'bye' && m.status !== 'void') {
+      var resLabel = m.status === 'done'
+        ? '<span class="lbl-full">✏️ Ergebnis ändern</span><span class="lbl-short">✏️ Ändern</span>'
+        : m.status === 'live'
+          ? '<span class="lbl-full">▶️ Weiter spielen / Ergebnis</span><span class="lbl-short">▶️ Weiter</span>'
+          : '<span class="lbl-full">🏁 Ergebnis eintragen</span><span class="lbl-short">🏁 Ergebnis</span>';
       actions = '<div class="match-actions">' +
-        '<button class="btn small" onclick="TP.openScore(' + m.id + ')">' + (m.status === 'done' ? '✏️ Ergebnis ändern' : (m.status === 'live' ? '▶️ Weiter spielen / Ergebnis' : '🏁 Ergebnis eintragen')) + '</button>' +
-        '<button class="btn secondary small" onclick="TP.openMatchMeta(' + m.id + ')">⏰ Zeit / Tisch</button>' +
-        (m.status === 'done' || m.status === 'live' ? '<button class="btn ghost small" onclick="TP.resetMatch(' + m.id + ')">↩ Ergebnis zurücksetzen</button>' : '') +
+        '<button class="btn small match-main-btn" onclick="TP.openScore(' + m.id + ')">' + resLabel + '</button>' +
+        '<button class="btn secondary small" onclick="TP.openMatchMeta(' + m.id + ')"><span class="lbl-full">⏰ Zeit / Tisch</span><span class="lbl-short">⏰ Zeit</span></button>' +
+        (m.status === 'done' || m.status === 'live' ? '<button class="btn ghost small" onclick="TP.resetMatch(' + m.id + ')"><span class="lbl-full">↩ Ergebnis zurücksetzen</span><span class="lbl-short">↩ Zurücksetzen</span></button>' : '') +
         (m.stage === 'extra' ? '<button class="btn danger small" onclick="TP.deleteExtraMatch(' + m.id + ')">Löschen</button>' : '') +
         '</div>';
     } else if (can && (!m.player1 || !m.player2) && m.status !== 'void') {
@@ -438,14 +443,15 @@
 
     var actions = '';
     if (t.canManage) {
-      actions = '<div style="display:flex;gap:7px;flex-wrap:wrap;margin:12px 0 4px">' +
+      actions = '<div class="tournament-actions">' +
         '<button class="btn small" onclick="TP.openEditModal()">✏️ Bearbeiten</button>' +
-        (t.canShare ? '<button class="btn secondary small" onclick="TP.openShareModal()">👥 Teilen</button><button class="btn secondary small" onclick="TP.openPublicLinkModal()">🔗 Leselink</button>' : '') +
-        '<button class="btn secondary small" onclick="TP.openExtraMatch()">+ Zusatzspiel</button>' +
+        (t.canShare ? '<button class="btn secondary small a-sec" onclick="TP.openShareModal()">👥 Teilen</button><button class="btn secondary small a-sec" onclick="TP.openPublicLinkModal()">🔗 Leselink</button>' : '') +
+        '<button class="btn secondary small a-sec" onclick="TP.openExtraMatch()">+ Zusatzspiel</button>' +
         (t.status !== 'finished' && t.status !== 'archived'
-          ? '<button class="btn secondary small" onclick="TP.finishTournament()">🏁 Als beendet markieren</button>'
-          : '<button class="btn secondary small" onclick="TP.reopenTournament()">↩ Weiterführen</button>') +
-        '<button class="btn ghost small" onclick="TP.duplicateTournament()">⧉ Kopieren</button>' +
+          ? '<button class="btn secondary small a-sec" onclick="TP.finishTournament()">🏁 Als beendet markieren</button>'
+          : '<button class="btn secondary small a-sec" onclick="TP.reopenTournament()">↩ Weiterführen</button>') +
+        '<button class="btn ghost small a-sec" onclick="TP.duplicateTournament()">⧉ Kopieren</button>' +
+        '<button class="btn secondary small actions-more" onclick="TP.toggleActionsMenu(event)" aria-haspopup="true">⋯ Mehr</button>' +
         '</div>';
     } else if (!isPub) {
       actions = '<p class="small muted" style="margin-top:8px">Du hast Zugriff auf dieses Turnier (nur Ansicht über diese Rolle).</p>';
@@ -522,6 +528,16 @@
     try { history.replaceState(null, '', '#/tournament/' + state.detail.id + '?tab=' + tab); } catch (e) {}
     TP.renderDetail();
   };
+
+  TP.toggleActionsMenu = function (ev) {
+    if (ev) ev.stopPropagation();
+    var c = document.querySelector('.tournament-actions');
+    if (c) c.classList.toggle('open');
+  };
+  document.addEventListener('click', function () {
+    var c = document.querySelector('.tournament-actions.open');
+    if (c) c.classList.remove('open');
+  });
 
   function applyDetail(d) {
     if (!d.tournament) return;
@@ -785,30 +801,29 @@
         '<button type="button" class="icon-btn" onclick="TP.scoreStep(' + i + ',2,1)" aria-label="Plus">+</button></span></div>';
     }).join('');
     // note: only - for left handled via steppers below simpler: rows already have steppers on outer sides
-    return '<div class="modal-head"><h3>🏁 Ergebnis eintragen</h3><button class="icon-btn" onclick="TP.closeModal()">×</button></div>' +
+    return '<div class="modal-head"><h3>🏁 Ergebnis</h3><button class="icon-btn" onclick="TP.closeModal()">×</button></div>' +
       '<div id="score-err">' + (s.error ? '<div class="error-box">' + esc(s.error) + '</div>' : '') + '</div>' +
       '<div class="score-head"><div><div class="pn">' + esc(m.player1Name || 'Spieler 1') + '</div><div class="big-score" style="font-size:1.6rem;font-weight:900">' + wins[0] + '</div><div class="small muted">' + g.setNounPlural + '</div></div>' +
       '<div class="vs">gegen</div>' +
       '<div><div class="pn">' + esc(m.player2Name || 'Spieler 2') + '</div><div class="big-score" style="font-size:1.6rem;font-weight:900">' + wins[1] + '</div><div class="small muted">' + g.setNounPlural + '</div></div></div>' +
-      '<p class="small muted">' + esc(m.stageLabel || '') + ' · Ziel: zuerst <b>' + need + '</b> ' + (t.game === 'schnapsen' ? 'Bummerl' : (t.game === 'tischtennis' ? 'Sätze' : 'Spiele')) + ' gewinnen. ' +
+      '<p class="small muted score-help">' + esc(m.stageLabel || '') + ' · Ziel: zuerst <b>' + need + '</b> ' + (t.game === 'schnapsen' ? 'Bummerl' : (t.game === 'tischtennis' ? 'Sätze' : 'Spiele')) + ' gewinnen. ' +
       (t.game === 'schnapsen' ? 'Pro Bummerl den Spielpunkte-Endstand eintragen (z. B. 7:2, 5:7) – nicht die einzelnen Partien. Ein Bummerl endet bei 7 Spielpunkten.' : t.game === 'tischtennis' ? 'Satz bis 11, Verlängerung um 2.' : 'Spiel bis ' + t.scoringConfig.setTarget + ' Tore.') +
       ' Beispiel: ' + esc(g.example) + '</p>' +
       '<h4 style="margin-top:12px">' + (t.game === 'tischtennis' ? 'Sätze' : (t.game === 'schnapsen' ? 'Bummerl' : 'Spiele')) + ' eintragen</h4>' +
-      '<div class="small muted" style="display:grid;grid-template-columns:86px 1fr 28px 1fr;gap:8px;margin-bottom:6px"><span></span><span class="center">' + esc(m.player1Name || 'Spieler 1') + '</span><span></span><span class="center">' + esc(m.player2Name || 'Spieler 2') + '</span></div>' +
+      '<div class="small muted score-col-labels" style="display:grid;grid-template-columns:86px 1fr 28px 1fr;gap:8px;margin-bottom:6px"><span></span><span class="center">' + esc(m.player1Name || 'Spieler 1') + '</span><span></span><span class="center">' + esc(m.player2Name || 'Spieler 2') + '</span></div>' +
       '<div id="score-rows">' + rows + '</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px">' +
       '<button type="button" class="btn secondary small" onclick="TP.scoreAddSet()">+ ' + (t.game === 'tischtennis' ? 'Satz' : (t.game === 'schnapsen' ? 'Bummerl' : 'Spiel')) + ' hinzufügen</button>' +
       '<button type="button" class="btn ghost small" onclick="TP.scoreRemoveLast()">Letzte Zeile löschen</button></div>' +
       (decided ? '<div class="ok-box">✓ Match entschieden: <b>' + esc(wins[0] > wins[1] ? (m.player1Name || '') : (m.player2Name || '')) + '</b> gewinnt ' + wins[0] + ':' + wins[1] + '.</div>' : '') +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px">' +
+      '<div class="modal-actions">' +
       '<button class="btn secondary" onclick="TP.closeModal()">Abbrechen</button>' +
       '<button class="btn" id="score-save-btn" onclick="TP.scoreSave(false)" title="Ergebnis speichern und an alle übertragen">💾 Speichern</button></div>' +
-      '<hr class="sep"><p class="small muted"><b>Sonderfälle:</b> Gegner nicht angetreten oder Freilos? Dann per „W.O.“ (Walk-over) den anwesenden Spieler siegen lassen:</p>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      '<details class="more-options"><summary>Weitere Optionen</summary><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' +
       '<button class="btn secondary small" onclick="TP.scoreWalkover(1)">W.O. für ' + esc(m.player1Name || 'Spieler 1') + '</button>' +
       '<button class="btn secondary small" onclick="TP.scoreWalkover(2)">W.O. für ' + esc(m.player2Name || 'Spieler 2') + '</button>' +
       ((m.status === 'done' || m.status === 'live') ? '<button class="btn danger small" onclick="TP.scoreResetInModal()">↩ Ergebnis zurücksetzen</button>' : '') +
-      '</div>';
+      '</div></details>';
   }
   function renderScoreModal() {
     var html = scoreModalHtml();
@@ -918,7 +933,7 @@
         return '<option value="' + o[0] + '"' + (t.status === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
       }).join('') + '</select></div>' +
       '<div class="field"><label class="check-item"><input type="checkbox" id="ed-public"' + (t.isPublic ? ' checked' : '') + '> <span>Öffentlichen Live-Link aktivieren<small>Zuschauer können ohne Konto live mitlesen (nur Ansicht).</small></span></label></div>' +
-      '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px"><button type="button" class="btn secondary" onclick="TP.closeModal()">Abbrechen</button><button class="btn">Änderungen speichern</button></div></form>');
+      '<div class="modal-actions"><button type="button" class="btn secondary" onclick="TP.closeModal()">Abbrechen</button><button class="btn">💾 Speichern</button></div></form>');
     $('ed-form').onsubmit = function (e) {
       e.preventDefault();
       var prizes = Array.prototype.map.call(document.querySelectorAll('.ed-prize-row'), function (row) {
