@@ -793,13 +793,9 @@
     var decided = wins[0] >= need || wins[1] >= need;
     var rows = s.sets.map(function (set, i) {
       return '<div class="set-row"><span class="lbl">' + (t.game === 'tischtennis' ? 'Satz' : (t.game === 'schnapsen' ? 'Bummerl' : 'Spiel')) + ' ' + (i + 1) + '</span>' +
-        '<span style="display:flex;gap:4px;align-items:center"><button type="button" class="icon-btn" onclick="TP.scoreStep(' + i + ',1,-1)" aria-label="Minus">−</button>' +
-        '<input style="min-width:0" type="number" min="0" inputmode="numeric" value="' + esc(set.s1) + '" oninput="TP.scoreInput(' + i + ',1,this.value)" placeholder="0" aria-label="' + esc(m.player1Name || 'Spieler 1') + '">' +
-        '<button type="button" class="icon-btn" onclick="TP.scoreStep(' + i + ',1,1)" aria-label="Plus">+</button></span>' +
+        '<input style="min-width:0" type="text" inputmode="numeric" pattern="[0-9]*" value="' + esc(set.s1) + '" oninput="TP.scoreInput(' + i + ',1,this.value)" placeholder="0" aria-label="' + esc(m.player1Name || 'Spieler 1') + '">' +
         '<span class="muted center">:</span>' +
-        '<span style="display:flex;gap:4px;align-items:center"><button type="button" class="icon-btn" onclick="TP.scoreStep(' + i + ',2,-1)" aria-label="Minus">−</button>' +
-        '<input style="min-width:0" type="number" min="0" inputmode="numeric" value="' + esc(set.s2) + '" oninput="TP.scoreInput(' + i + ',2,this.value)" placeholder="0" aria-label="' + esc(m.player2Name || 'Spieler 2') + '">' +
-        '<button type="button" class="icon-btn" onclick="TP.scoreStep(' + i + ',2,1)" aria-label="Plus">+</button></span></div>';
+        '<input style="min-width:0" type="text" inputmode="numeric" pattern="[0-9]*" value="' + esc(set.s2) + '" oninput="TP.scoreInput(' + i + ',2,this.value)" placeholder="0" aria-label="' + esc(m.player2Name || 'Spieler 2') + '"></div>';
     }).join('');
     // note: only - for left handled via steppers below simpler: rows already have steppers on outer sides
     return '<div class="modal-head"><h3>🏁 Ergebnis</h3><button class="icon-btn" onclick="TP.closeModal()">×</button></div>' +
@@ -850,18 +846,6 @@
     var nums = document.querySelectorAll('.score-head .big-score');
     if (nums[0]) nums[0].textContent = wins[0];
     if (nums[1]) nums[1].textContent = wins[1];
-  };
-  TP.scoreStep = function (i, side, delta) {
-    var s = TP._score; if (!s) return;
-    var cur = side === 1 ? s.sets[i].s1 : s.sets[i].s2;
-    var n = (parseInt(cur, 10) || 0) + delta;
-    if (n < 0) n = 0;
-    if (side === 1) s.sets[i].s1 = String(n); else s.sets[i].s2 = String(n);
-    renderScoreModal();
-    var inputs = document.querySelectorAll('#score-rows input');
-    // rows have 2 inputs each; focus the stepped one
-    var idx = i * 2 + (side - 1);
-    if (inputs[idx]) { inputs[idx].focus(); }
   };
   TP.scoreAddSet = function () {
     var s = TP._score; if (!s) return;
