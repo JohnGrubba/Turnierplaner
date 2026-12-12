@@ -261,7 +261,7 @@
       (prizeSum ? '<p><b>Preise:</b> ' + w.prizes.filter(function (p) { return Number(p.amount) > 0; }).map(function (p) { return esc(p.label) + ': ' + TP.money(p.amount); }).join(' · ') + (pool && Math.abs(pool - prizeSum) >= 0.005 ? ' <span class="muted small">(Summe ' + TP.money(prizeSum) + ' ≠ Preisgeld ' + TP.money(pool) + ')</span>' : '') + '</p>' : '') +
       '<p class="small muted">Nach dem Erstellen kannst du das Turnier mit anderen Konten teilen (Button „Teilen“), sodass mehrere Personen parallel Ergebnisse eintragen können – alles in Echtzeit.</p>' +
       '</div>' +
-      (w.isPublic ? '<div class="ok-box">🌐 Öffentlicher Live-Link wird aktiviert – den Link findest du danach im Turnier unter „Teilen“.</div>' : '') +
+      (w.isPublic ? '<div class="ok-box">🌐 Öffentlicher Live-Link wird aktiviert – den Link findest du danach im Turnier über den Button „🔗 Leselink“.</div>' : '') +
       '<div style="display:flex;gap:8px;justify-content:space-between;margin-top:16px;flex-wrap:wrap"><button class="btn secondary" onclick="TP.wzNext(3)">← Zurück</button><button class="btn large" id="wz-create-btn" onclick="TP.wzCreate()">🏆 Turnier erstellen</button></div>';
   }
 

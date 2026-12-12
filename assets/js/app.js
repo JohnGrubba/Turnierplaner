@@ -132,6 +132,12 @@
     refreshTimer = setTimeout(function () { refreshForEvent(kind); }, 180);
   }
   function refreshForEvent(kind) {
+    if (state.publicSlug && state.detail) {
+      TP.loadDetail(null, state.publicSlug).then(function () {
+        if (TP.renderDetail) TP.renderDetail();
+      }).catch(function () {});
+      return;
+    }
     var h = location.hash || '#/';
     if (h.indexOf('#/tournament/') === 0 && state.detail) {
       var id = state.detail.id;
@@ -142,7 +148,7 @@
       return;
     }
     if (h.indexOf('#/players') === 0 && kind !== 'match') { route(); return; }
-    if (h === '#/' || h === '') { loadDashboardList().then(function () { if ($('tlist')) $('tlist').innerHTML = tournamentCardsHtml(); }); }
+    if (h === '#/' || h === '') { loadDashboardList().then(function () { if ($('tlist')) $('tlist').innerHTML = tournamentCardsHtml(); }).catch(function () {}); }
   }
   TP.scheduleRefresh = scheduleRefresh;
 

@@ -319,9 +319,9 @@
     html += '<hr class="sep"><b>Öffentlicher Live-Link</b>' +
       '<p class="small muted">Für Zuschauer: Wer den Link hat, sieht Spielstände &amp; Tabellen live – aber kann nichts ändern.</p>';
     if (t.isPublic && t.publicSlug) {
-      var link = location.origin + '/#/public/' + t.publicSlug;
+      var link = location.origin + '/public/' + t.publicSlug;
       html += '<div class="share-link"><input type="text" id="pub-link" readonly value="' + esc(link) + '"><button class="btn secondary" onclick="TP.copyPublicLink()">Kopieren</button></div>' +
-        '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost small" href="#/public/' + esc(t.publicSlug) + '" target="_self">Live-Ansicht öffnen ↗</a>' +
+        '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost small" href="/public/' + esc(t.publicSlug) + '" target="_blank" rel="noopener">Live-Ansicht öffnen ↗</a>' +
         (t.canShare ? '<button class="btn danger small" onclick="TP.togglePublic(false)">Link deaktivieren</button>' : '') + '</div>';
     } else {
       html += t.canShare ? '<button class="btn secondary" onclick="TP.togglePublic(true)">🌐 Öffentlichen Live-Link aktivieren</button>' : '<p class="small muted">Nicht aktiviert.</p>';
@@ -355,7 +355,7 @@
     if (t.canManage) {
       actions = '<div style="display:flex;gap:7px;flex-wrap:wrap;margin:12px 0 4px">' +
         '<button class="btn small" onclick="TP.openEditModal()">✏️ Bearbeiten</button>' +
-        (t.canShare ? '<button class="btn secondary small" onclick="TP.openShareModal()">👥 Teilen</button>' : '') +
+        (t.canShare ? '<button class="btn secondary small" onclick="TP.openShareModal()">👥 Teilen</button><button class="btn secondary small" onclick="TP.openPublicLinkModal()">🔗 Leselink</button>' : '') +
         '<button class="btn secondary small" onclick="TP.openExtraMatch()">+ Zusatzspiel</button>' +
         (t.status !== 'finished' && t.status !== 'archived'
           ? '<button class="btn secondary small" onclick="TP.finishTournament()">🏁 Als beendet markieren</button>'
@@ -513,17 +513,38 @@
       .then(function (d) { TP.toast('Teilnehmer entfernt.'); applyDetail(d); }).catch(function (e) { TP.toast(e.message, 'error'); });
   };
 
-  TP.copyPublicLink = function () {
-    var el = $('pub-link');
+  TP.copyTextFrom = function (id) {
+    var el = $(id); if (!el) return;
     function done() { TP.toast('Link kopiert – einfach weiterleiten!'); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(el.value).then(done).catch(function () { el.select(); document.execCommand('copy'); done(); });
     } else { el.select(); document.execCommand('copy'); done(); }
   };
-  TP.togglePublic = function (val) {
+  TP.copyPublicLink = function () { TP.copyTextFrom('pub-link'); };
+  TP.togglePublic = function (val, reopenModal) {
     api('/api/tournaments/' + state.detail.id, { method: 'PATCH', body: { isPublic: val } })
-      .then(function (d) { TP.toast(val ? 'Öffentlicher Live-Link ist aktiv.' : 'Öffentlicher Link deaktiviert.'); applyDetail(d); })
+      .then(function (d) {
+        TP.toast(val ? 'Leselink ist aktiv – jeder mit dem Link kann live mitlesen (ohne Anmeldung).' : 'Leselink deaktiviert.');
+        applyDetail(d);
+        if (reopenModal) TP.openPublicLinkModal();
+      })
       .catch(function (e) { TP.toast(e.message, 'error'); });
+  };
+  TP.openPublicLinkModal = function () {
+    var t = state.detail; if (!t) return;
+    var body;
+    if (t.isPublic && t.publicSlug) {
+      var link = location.origin + '/public/' + t.publicSlug;
+      body = '<div class="ok-box">🌐 Der Leselink ist <b>aktiv</b>. Jeder mit diesem Link sieht Spielstände &amp; Tabellen <b>live</b> – <b>ohne Anmeldung/Konto</b> und nur lesend (keine Ergebnisse eintragen).</div>' +
+        '<div class="share-link"><input type="text" id="pub-link-modal" readonly value="' + esc(link) + '"><button class="btn secondary" onclick="TP.copyTextFrom(\'pub-link-modal\')">Kopieren</button></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify-content:flex-end">' +
+        '<a class="btn secondary" href="/public/' + esc(t.publicSlug) + '" target="_blank" rel="noopener">Live-Ansicht öffnen ↗</a>' +
+        '<button class="btn danger" onclick="TP.togglePublic(false,true)">Link deaktivieren</button></div>';
+    } else {
+      body = '<p class="muted">Aktiviere einen öffentlichen Leselink für dieses Turnier: Jeder mit dem Link kann Spielstände &amp; Tabellen <b>live verfolgen – ohne Anmeldung und nur lesend</b> (kein Konto nötig, keine Eingaben möglich). Ideal für Zuschauer, z. B. per WhatsApp oder Aushang (Link/QR-Code ausdrucken).</p>' +
+        '<div style="display:flex;justify-content:flex-end;margin-top:14px"><button class="btn large" onclick="TP.togglePublic(true,true)">🔗 Leselink aktivieren</button></div>';
+    }
+    TP.openModal('<div class="modal-head"><h3>🔗 Leselink teilen (ohne Anmeldung)</h3><button class="icon-btn" onclick="TP.closeModal()">×</button></div>' + body);
   };
 
   // ---------- sharing ----------
@@ -536,7 +557,13 @@
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" onclick="TP.shareWithSelected()">Freigeben</button></div>' +
       '<hr class="sep">' +
       '<div class="field"><label for="share-email">Oder per E-Mail freigeben</label><div style="display:flex;gap:8px"><input id="share-email" type="email" placeholder="kollegin@beispiel.de"><button class="btn secondary" onclick="TP.shareWithEmail()">Freigeben</button></div>' +
-      '<div class="hint">Der Benutzer muss schon ein Konto haben – neue Konten legt nur der Administrator unter „Benutzer“ an.</div></div>');
+      '<div class="hint">Der Benutzer muss schon ein Konto haben – neue Konten legt nur der Administrator unter „Benutzer“ an.</div></div>' +
+      (t.canShare ? '<hr class="sep"><h4>🔗 Oder per Link teilen (ohne Anmeldung, nur lesen)</h4>' +
+        (t.isPublic && t.publicSlug
+          ? '<p class="small muted">Jeder mit diesem Link sieht das Turnier live – ohne Konto, aber nur lesend:</p><div class="share-link"><input type="text" id="pub-link-share" readonly value="' + esc(location.origin + '/public/' + t.publicSlug) + '"><button class="btn secondary" onclick="TP.copyTextFrom(\'pub-link-share\')">Kopieren</button></div>'
+          : '<p class="small muted">Für Zuschauer ohne Konto: einen öffentlichen Leselink aktivieren und einfach weiterleiten.</p><button class="btn secondary" onclick="TP.closeModal();TP.openPublicLinkModal()">🔗 Leselink aktivieren / verwalten</button>')
+        : '') +
+      '');
     if (!t.canShare) {
       var su = $('share-user'); if (su) su.innerHTML = '<option value="">(nur Besitzer kann freigeben)</option>';
       return;
