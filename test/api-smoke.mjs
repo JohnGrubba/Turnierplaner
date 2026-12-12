@@ -56,7 +56,7 @@ r = await req('POST','/api/tournaments',{
   formatConfig:{groupSize:4, advancePerGroup:2, includeThirdPlace:true},
   scoringConfig:{setTarget:11, setsToWin:3, pointsWin:2, pointsLoss:0},
   participantIds: ids, seeding:'order',
-  prizePool:200, prizes:[{label:'1. Platz',amount:100},{label:'2. Platz',amount:60},{label:'3. Platz',amount:40}],
+  entryFee:25, prizes:[{label:'1. Platz',amount:100},{label:'2. Platz',amount:60},{label:'3. Platz',amount:40}],
   isPublic:true,
 });
 check('create TT group tournament', r.status===201, JSON.stringify(r.data).slice(0,300));
@@ -64,6 +64,13 @@ const tt = r.data.tournament;
 check('TT matches = 12 group matches (2 groups x 6)', tt.matches.length===12, 'got '+tt.matches.length);
 check('TT servers sets=3 target11', tt.scoringConfig.setsToWin===3 && tt.scoringConfig.setTarget===11);
 check('TT public slug present', !!tt.publicSlug);
+check('prizePool auto = entryFee 25 x 8 participants = 200', tt.prizePool===200, 'pool='+tt.prizePool);
+{
+  const pr = await req('PATCH',`/api/tournaments/${tt.id}`,{entryFee:10, prizePool:9999});
+  check('PATCH entryFee recomputes pool (10x8=80, manual 9999 ignored)', pr.data.tournament.prizePool===80, 'pool='+pr.data.tournament.prizePool);
+  const pr2 = await req('PATCH',`/api/tournaments/${tt.id}`,{entryFee:25});
+  check('PATCH entryFee back to 25 -> pool 200', pr2.data.tournament.prizePool===200, 'pool='+pr2.data.tournament.prizePool);
+}
 const ttId = tt.id, ttSlug = tt.publicSlug;
 
 // invalid set: 11:10 incomplete

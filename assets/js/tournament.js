@@ -141,7 +141,7 @@
     var html = '<div class="card"><h3>💰 Preisgeld &amp; Preise</h3>';
     if (Number(t.prizePool) > 0 || prizes.length || Number(t.entryFee) > 0) {
       html += '<div class="kv" style="margin-bottom:10px">' +
-        '<div class="k"><span>Gesamt-Preisgeld</span><b>' + TP.money(t.prizePool) + '</b></div>' +
+        '<div class="k"><span>Gesamt-Preisgeld (automatisch)</span><b>' + TP.money(t.prizePool) + '</b></div>' +
         '<div class="k"><span>Startgeld / Person</span><b>' + TP.money(t.entryFee) + '</b></div>' +
         '<div class="k"><span>Summe Platz-Preise</span><b>' + TP.money(sum) + '</b></div></div>';
       if (prizes.length) {
@@ -858,8 +858,8 @@
       '<div class="field"><label for="ed-name">Name</label><input id="ed-name" type="text" value="' + esc(t.name) + '" required></div>' +
       '<div class="form-grid"><div class="field"><label for="ed-date">Datum</label><input id="ed-date" type="date" value="' + esc(t.scheduledDate || '') + '"></div>' +
       '<div class="field"><label for="ed-venue">Ort</label><input id="ed-venue" type="text" value="' + esc(t.venue || '') + '"></div>' +
-      '<div class="field"><label for="ed-entry">Startgeld (€)</label><input id="ed-entry" type="number" min="0" step="0.01" value="' + esc(t.entryFee || '') + '"></div>' +
-      '<div class="field"><label for="ed-pool">Gesamt-Preisgeld (€)</label><input id="ed-pool" type="number" min="0" step="0.01" value="' + esc(t.prizePool || '') + '"></div></div>' +
+      '<div class="field"><label for="ed-entry">Startgeld pro Teilnehmer (€)</label><input id="ed-entry" type="number" min="0" step="0.01" value="' + esc(t.entryFee || '') + '" oninput="TP.edEntryChanged()"></div>' +
+      '<div class="field"><label>Gesamt-Preisgeld (automatisch)</label><div class="help-box" id="ed-pool-auto" style="font-size:1.02rem"><b>' + TP.money(t.prizePool) + '</b> <span class="muted small">= Startgeld × ' + (t.participants || []).length + ' Teilnehmer</span></div></div></div>' +
       '<h4>Preise pro Platz</h4><div id="ed-prizes">' + prizeRows + '</div>' +
       '<button type="button" class="btn secondary small" onclick="TP.edAddPrize()">+ Platz hinzufügen</button>' +
       '<div class="field" style="margin-top:12px"><label for="ed-desc">Beschreibung</label><textarea id="ed-desc">' + esc(t.description || '') + '</textarea></div>' +
@@ -883,7 +883,7 @@
       });
       var body = {
         name: $('ed-name').value.trim(), scheduledDate: $('ed-date').value || null, venue: $('ed-venue').value.trim() || null,
-        entryFee: Number($('ed-entry').value) || 0, prizePool: Number($('ed-pool').value) || 0,
+        entryFee: Number($('ed-entry').value) || 0,
         prizes: prizes, description: $('ed-desc').value || null, status: $('ed-status').value, isPublic: $('ed-public').checked,
       };
       if (!played) {
@@ -898,6 +898,13 @@
         .then(function (d) { TP.closeModal(); TP.toast('Turnier gespeichert.'); applyDetail(d); })
         .catch(function (err) { $('ed-err').innerHTML = '<div class="error-box">' + esc(err.message) + '</div>'; });
     };
+  };
+  TP.edEntryChanged = function () {
+    var el = $('ed-pool-auto'); var inp = $('ed-entry');
+    if (!el || !inp || !state.detail) return;
+    var fee = Number(inp.value) || 0;
+    var n = (state.detail.participants || []).length;
+    el.innerHTML = '<b>' + TP.money(Math.round(fee * n * 100) / 100) + '</b> <span class="muted small">= ' + TP.money(fee) + ' × ' + n + ' Teilnehmer</span>';
   };
   TP.edAddPrize = function () {
     var wrap = $('ed-prizes'); if (!wrap) return;

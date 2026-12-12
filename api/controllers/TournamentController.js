@@ -5,6 +5,10 @@ function fail(res, e) {
   return res.status((e && e.statusCode) || 500).json({ error: (e && e.message) || 'Serverfehler' });
 }
 function genSlug() { return crypto.randomBytes(6).toString('hex'); }
+// Total prize money is always derived: entry fee x participant count (no manual field).
+function computedPool(entryFee, participantCount) {
+  return Math.round((Math.max(0, Number(entryFee) || 0) * Math.max(0, participantCount || 0)) * 100) / 100;
+}
 function cleanPrizes(raw) {
   if (!Array.isArray(raw)) return [];
   const out = [];
@@ -72,7 +76,7 @@ async function rebuild(tournament, participantIds) {
   validateCounts(tournament.format, participantIds.length);
   await Match.destroy({ tournament: tournament.id });
   await Tournament.replaceCollection(tournament.id, 'participants').with(participantIds);
-  await Tournament.updateOne({ id: tournament.id }).set({ participantOrder: participantIds, status: 'active' });
+  await Tournament.updateOne({ id: tournament.id }).set({ participantOrder: participantIds, status: 'active', prizePool: computedPool(tournament.entryFee, participantIds.length) });
   const fresh = await Tournament.findOne({ id: tournament.id });
   // reset generated config (group assignments etc.)
   await Tournament.updateOne({ id: tournament.id }).set({ formatConfig: Object.assign({}, fresh.formatConfig, { groupAssignments: undefined }) });
@@ -154,14 +158,15 @@ module.exports = {
       }
       fc.includeThirdPlace = !!fc.includeThirdPlace;
       const prizes = cleanPrizes(body.prizes);
-      const prizePool = Math.max(0, Math.round((Number(body.prizePool) || 0) * 100) / 100);
+      const entryFeeVal = Math.max(0, Math.round((Number(body.entryFee) || 0) * 100) / 100);
+      const prizePool = computedPool(entryFeeVal, participantIds.length);
       created = await Tournament.create({
         name: name.slice(0, 160),
         game, format, formatConfig: fc, scoringConfig,
         venue: body.venue ? String(body.venue).trim().slice(0, 160) || null : null,
         scheduledDate: body.scheduledDate ? String(body.scheduledDate).slice(0, 32) || null : null,
         description: body.description ? String(body.description).slice(0, 4000) || null : null,
-        prizePool, entryFee: Math.max(0, Math.round((Number(body.entryFee) || 0) * 100) / 100),
+        prizePool, entryFee: entryFeeVal,
         prizes, participantOrder: participantIds,
         owner: req.currentUser.id, status: 'active',
         isPublic: !!body.isPublic, publicSlug: body.isPublic ? genSlug() : null,
@@ -220,8 +225,11 @@ module.exports = {
       if (body.venue !== undefined) upd.venue = body.venue ? String(body.venue).trim().slice(0, 160) || null : null;
       if (body.scheduledDate !== undefined) upd.scheduledDate = body.scheduledDate ? String(body.scheduledDate).slice(0, 32) || null : null;
       if (body.description !== undefined) upd.description = body.description ? String(body.description).slice(0, 4000) || null : null;
-      if (body.prizePool !== undefined) upd.prizePool = Math.max(0, Math.round((Number(body.prizePool) || 0) * 100) / 100);
-      if (body.entryFee !== undefined) upd.entryFee = Math.max(0, Math.round((Number(body.entryFee) || 0) * 100) / 100);
+      // prizePool is derived (entryFee x participants) and never set manually
+      if (body.entryFee !== undefined) {
+        upd.entryFee = Math.max(0, Math.round((Number(body.entryFee) || 0) * 100) / 100);
+        upd.prizePool = computedPool(upd.entryFee, (t.participantOrder || t.participants || []).length);
+      }
       if (body.prizes !== undefined) upd.prizes = cleanPrizes(body.prizes);
       if (body.isPublic !== undefined) {
         upd.isPublic = !!body.isPublic;
@@ -361,7 +369,7 @@ module.exports = {
         formatConfig: Object.assign({}, src.formatConfig || {}, { groupAssignments: undefined }),
         scoringConfig: src.scoringConfig || {},
         venue: src.venue, scheduledDate: src.scheduledDate, description: src.description,
-        prizePool: src.prizePool || 0, entryFee: src.entryFee || 0, prizes: src.prizes || [],
+        prizePool: computedPool(src.entryFee, participantIds.length), entryFee: src.entryFee || 0, prizes: src.prizes || [],
         participantOrder: participantIds, owner: req.currentUser.id, status: 'active',
         isPublic: false, publicSlug: null,
       }).fetch();

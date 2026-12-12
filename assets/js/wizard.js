@@ -32,7 +32,7 @@
     set('wz-pointsWin', 'scoring_pointsWin'); set('wz-pointsLoss', 'scoring_pointsLoss');
     if ($('wz-newnames')) w.newNames = $('wz-newnames').value;
     var s = document.querySelector('input[name=wz-seeding]:checked'); if (s) w.seeding = s.value;
-    set('wz-date', 'scheduledDate'); set('wz-venue', 'venue'); set('wz-entry', 'entryFee'); set('wz-pool', 'prizePool');
+    set('wz-date', 'scheduledDate'); set('wz-venue', 'venue'); set('wz-entry', 'entryFee');
     set('wz-desc', 'description');
     if ($('wz-third')) w.includeThirdPlace = $('wz-third').checked;
     if ($('wz-playoffs')) w.includePlayoffs = $('wz-playoffs').checked;
@@ -187,19 +187,24 @@
       '<div style="display:flex;gap:8px;justify-content:space-between;margin-top:16px;flex-wrap:wrap"><button class="btn secondary" onclick="TP.wzNext(1)">← Zurück</button><button class="btn large" onclick="TP.wzNext(3)">Weiter zu Preisen & Details →</button></div>';
   }
 
+  function wzComputedPool(w) {
+    return Math.round(((Number(w.entryFee) || 0) * participantCount(w).total) * 100) / 100;
+  }
+
   function step3Html(w) {
     var prizeSum = w.prizes.reduce(function (s, p) { return s + (Number(p.amount) || 0); }, 0);
-    var pool = Number(w.prizePool) || 0;
+    var pool = wzComputedPool(w);
+    var pCount = participantCount(w).total;
     return stepsBar(3) +
       '<div id="wz-err"></div>' +
       '<div class="form-grid">' +
       '<div class="field"><label for="wz-date">Datum (optional)</label><input id="wz-date" type="date" value="' + esc(w.scheduledDate) + '"></div>' +
       '<div class="field"><label for="wz-venue">Ort / Halle (optional)</label><input id="wz-venue" type="text" value="' + esc(w.venue) + '" placeholder="z. B. Turnhalle, Tisch 1–4"></div>' +
-      '<div class="field"><label for="wz-entry">Startgeld pro Teilnehmer (€)</label><input id="wz-entry" type="number" min="0" step="0.01" value="' + esc(w.entryFee) + '" placeholder="0"></div>' +
-      '<div class="field"><label for="wz-pool">Gesamt-Preisgeld (€)</label><input id="wz-pool" type="number" min="0" step="0.01" value="' + esc(w.prizePool) + '" placeholder="z. B. 200" oninput="TP.wzPoolChanged()"><div class="hint">Wird automatisch auf die Plätze unten verteilt, wenn du möchtest.</div></div>' +
+      '<div class="field"><label for="wz-entry">Startgeld pro Teilnehmer (€)</label><input id="wz-entry" type="number" min="0" step="0.01" value="' + esc(w.entryFee) + '" placeholder="0" oninput="TP.wzEntryChanged()"><div class="hint">Das Gesamt-Preisgeld wird automatisch daraus berechnet.</div></div>' +
+      '<div class="field"><label>Gesamt-Preisgeld (automatisch)</label><div class="help-box" id="wz-pool-auto" style="font-size:1.02rem"><b>' + TP.money(pool) + '</b> <span class="muted small">= ' + TP.money(Number(w.entryFee) || 0) + ' × ' + pCount + ' Teilnehmer</span></div><div class="hint">Kein Eingabefeld – ändert sich mit Startgeld & Teilnehmerzahl.</div></div>' +
       '</div>' +
       '<h3 style="margin-top:8px">Preisgeld-Verteilung</h3>' +
-      '<p class="muted small">Trage ein, was die Platzierten erhalten. Die Summe darf vom Gesamt-Preisgeld abweichen (z. B. zusätzlich Sachpreise) – ein Hinweis wird angezeigt.</p>' +
+      '<p class="muted small">Trage nur die <b>Verteilung</b> ein: was die Platzierten erhalten. Die Summe darf vom automatisch berechneten Gesamt-Preisgeld abweichen (z. B. zusätzlich Sachpreise) – ein Hinweis wird angezeigt. Mit dem Button unten kannst du 50/30/20 des Gesamt-Preisgelds vorschlagen lassen.</p>' +
       '<div id="wz-prizes">' + prizeRowsHtml(w.prizes) + '</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px">' +
       '<button type="button" class="btn secondary small" onclick="TP.wzAddPrize()">+ Platz hinzufügen</button>' +
@@ -236,7 +241,7 @@
     var c = participantCount(w);
     var g = TP.GAMES[w.game];
     var fmt = TP.FORMATS[w.format];
-    var pool = Number(w.prizePool) || 0;
+    var pool = wzComputedPool(w);
     var prizeSum = w.prizes.reduce(function (s, p) { return s + (Number(p.amount) || 0); }, 0);
     return stepsBar(4) +
       '<div id="wz-err"></div>' +
@@ -337,8 +342,8 @@
   TP.wzAutoPrizes = function () {
     collect();
     var w = TP.state.wizard;
-    var pool = Number(w.prizePool) || 0;
-    if (!pool) { TP.toast('Bitte zuerst Gesamt-Preisgeld eintragen.', 'error'); return; }
+    var pool = wzComputedPool(w);
+    if (!pool) { TP.toast('Bitte zuerst Startgeld eintragen – das Gesamt-Preisgeld wird daraus berechnet (Startgeld × Teilnehmer).', 'error'); return; }
     var third = w.prizes.length >= 3;
     var a = Math.round(pool * 0.5 * 100) / 100;
     var b = Math.round(pool * 0.3 * 100) / 100;
@@ -347,15 +352,18 @@
     if (c > 0 || third) w.prizes.push({ label: '3. Platz', amount: c });
     renderStep();
   };
-  TP.wzPoolChanged = function () {
+  TP.wzEntryChanged = function () {
     collect();
     var w = TP.state.wizard;
-    var pool = Number(w.prizePool) || 0;
+    var pool = wzComputedPool(w);
+    var el = $('wz-pool-auto');
+    if (el) el.innerHTML = '<b>' + TP.money(pool) + '</b> <span class="muted small">= ' + TP.money(Number(w.entryFee) || 0) + ' × ' + participantCount(w).total + ' Teilnehmer</span>';
     var prizeSum = w.prizes.reduce(function (s, p) { return s + (Number(p.amount) || 0); }, 0);
     var hint = $('wz-prize-hint');
-    if (hint) hint.innerHTML = (pool || prizeSum) ? '<p class="small muted">Preisgeld gesamt: <b>' + TP.money(pool) + '</b> · Summe der Platz-Preise: <b>' + TP.money(prizeSum) + '</b>' +
+    if (hint) hint.innerHTML = (pool || prizeSum) ? '<p class="small muted">Preisgeld gesamt (automatisch): <b>' + TP.money(pool) + '</b> · Summe der Platz-Preise: <b>' + TP.money(prizeSum) + '</b>' +
       (pool && prizeSum && Math.abs(pool - prizeSum) < 0.005 ? ' · <span style="color:var(--green);font-weight:700">✓ passt zusammen</span>' : ' · <span style="color:var(--amber-dark);font-weight:700">weicht ab</span>') + '</p>' : '';
   };
+  TP.wzPoolChanged = TP.wzEntryChanged;
 
   function wzError(msg) {
     var el = $('wz-err');
@@ -403,7 +411,7 @@
       newPlayerNames: String(w.newNames || '').split(/[\n,;]+/).map(function (s) { return s.trim(); }).filter(Boolean),
       seeding: w.seeding,
       scheduledDate: w.scheduledDate || null, venue: w.venue || null,
-      entryFee: Number(w.entryFee) || 0, prizePool: Number(w.prizePool) || 0,
+      entryFee: Number(w.entryFee) || 0,
       prizes: w.prizes.map(function (p) { return { label: String(p.label || '').trim(), amount: Number(p.amount) || 0 }; }),
       description: w.description || null, isPublic: !!w.isPublic,
     };
