@@ -57,7 +57,7 @@
     var can = t.canManage;
     var w1 = m.winner && String(m.winner) === String(m.player1);
     var w2 = m.winner && String(m.winner) === String(m.player2);
-    var setsLine = (m.sets && m.sets.length)
+    var setsLine = (t.game !== 'schnapsen' && m.sets && m.sets.length)
       ? '<div class="sets-line">' + m.sets.map(function (s) { return s.s1 + ':' + s.s2; }).join(' · ') + (m.isWalkover ? '' : '') + '</div>' : '';
     var score = '';
     if ((m.status === 'done' || m.status === 'live') && m.score1 !== null && m.score1 !== undefined) {
@@ -103,17 +103,18 @@
       if (!rows.length) return;
       html += '<h3 style="margin:12px 0 8px">' + (gk === 'Liga' ? 'Liga' : 'Gruppe ' + esc(gk)) + '</h3>' +
         '<div class="table-wrap"><table><thead><tr><th>#</th><th>Spieler</th><th class="num">Sp</th><th class="num">Pkt</th><th class="num">S–N</th>' +
-        '<th class="num">' + (t.game === 'schnapsen' ? 'Bummerl' : (t.game === 'tischtennis' ? 'Sätze' : g.setNounPlural)) + '</th><th class="num">' + unitHeader + '</th><th>Form</th></tr></thead><tbody>' +
+        '<th class="num">' + (t.game === 'schnapsen' ? 'Bummerl' : (t.game === 'tischtennis' ? 'Sätze' : g.setNounPlural)) + '</th>' + (t.game === 'schnapsen' ? '' : '<th class="num">' + unitHeader + '</th>') + '<th>Form</th></tr></thead><tbody>' +
         rows.map(function (r) {
           var qual = t.format === 'group-knockout' && r.rank <= (parseInt(fc.advancePerGroup, 10) || 2) && (hasKnockout || groupComplete);
           return '<tr' + (qual ? ' class="qual"' : '') + '><td><b>' + r.rank + '</b></td>' +
             '<td><b>' + esc(r.name) + '</b>' + (qual ? ' <span class="badge status-active">' + (hasKnockout ? 'im K.o.' : 'weiter') + '</span>' : '') + '</td>' +
             '<td class="num">' + r.played + '</td><td class="num"><b>' + r.points + '</b></td><td class="num">' + r.won + '–' + r.lost + '</td>' +
-            '<td class="num">' + r.setsWon + ':' + r.setsLost + '</td><td class="num">' + r.pointsFor + ':' + r.pointsAgainst + '</td>' +
+            '<td class="num">' + r.setsWon + ':' + r.setsLost + '</td>' + (t.game === 'schnapsen' ? '' : '<td class="num">' + r.pointsFor + ':' + r.pointsAgainst + '</td>') +
             '<td>' + (r.form || []).slice(-5).map(function (f) { return '<span class="form-dot ' + f + '">' + f + '</span>'; }).join('') + '</td></tr>';
         }).join('') + '</tbody></table></div>' +
-        '<p class="small muted" style="margin-top:6px">Sortierung: Punkte → Siege → ' + (t.game === 'schnapsen' ? 'Bummerldifferenz' : (t.game === 'tischtennis' ? 'Satzdifferenz' : 'Spieldifferenz')) + ' → Punktedifferenz → Direktvergleich. ' +
-        'Sieg = ' + t.scoringConfig.pointsWin + ' Pkt., Niederlage = ' + t.scoringConfig.pointsLoss + ' Pkt.</p>';
+        '<p class="small muted" style="margin-top:6px">' + (t.game === 'schnapsen'
+          ? 'Sortierung: <b>Siege → Bummerldifferenz → Direktvergleich</b> (Spalte „Bummerl“ = gewonnene:verlorene Bummerl).'
+          : 'Sortierung: Punkte → Siege → ' + (t.game === 'tischtennis' ? 'Satzdifferenz' : 'Spieldifferenz') + ' → Punktedifferenz → Direktvergleich. Sieg = ' + t.scoringConfig.pointsWin + ' Pkt., Niederlage = ' + t.scoringConfig.pointsLoss + ' Pkt.') + '</p>';
     });
     return html;
   }
@@ -648,12 +649,44 @@
       if (!clientComplete(t, s.s1, s.s2)) return;
       var award = 1;
       if (t.game === 'schnapsen') {
-        var loser = Math.min(Number(s.s1), Number(s.s2));
-        award = loser === 0 ? 3 : (loser < 33 ? 2 : 1);
+        // single entry = final Bummerl score; wins are the entered numbers
+        return [Number(sets[0].s1) || 0, Number(sets[0].s2) || 0];
       }
       if (Number(s.s1) > Number(s.s2)) w1 += award; else w2 += award;
     });
     return [w1, w2];
+  }
+
+  function schnapsenScoreHtml(s, t, m) {
+    var one = s.single || { s1: '', s2: '' };
+    var a = parseInt(one.s1, 10) || 0; var b = parseInt(one.s2, 10) || 0;
+    var decided = (a >= 7 && a > b) || (b >= 7 && b > a);
+    var field = function (side, name) {
+      var val = side === 1 ? one.s1 : one.s2;
+      return '<div class="field" style="margin-bottom:0"><label>' + esc(name || ('Spieler ' + side)) + '</label>' +
+        '<div style="display:flex;gap:6px;align-items:center"><button type="button" class="icon-btn" onclick="TP.scoreStepSingle(' + side + ',-1)" aria-label="Minus">−</button>' +
+        '<input id="bum-s' + side + '" style="text-align:center;font-size:1.4rem;font-weight:900;min-width:0" type="number" min="0" max="9" inputmode="numeric" value="' + esc(val) + '" oninput="TP.scoreInputSingle(' + side + ',this.value)" placeholder="0">' +
+        '<button type="button" class="icon-btn" onclick="TP.scoreStepSingle(' + side + ',1)" aria-label="Plus">+</button></div></div>';
+    };
+    return '<div class="modal-head"><h3>🏁 Ergebnis eintragen (Bummerl)</h3><button class="icon-btn" onclick="TP.closeModal()">×</button></div>' +
+      '<div id="score-err">' + (s.error ? '<div class="error-box">' + esc(s.error) + '</div>' : '') + '</div>' +
+      '<div class="score-head"><div><div class="pn">' + esc(m.player1Name || 'Spieler 1') + '</div><div class="big-score" style="font-size:1.6rem;font-weight:900">' + a + '</div><div class="small muted">Bummerl</div></div>' +
+      '<div class="vs">gegen</div>' +
+      '<div><div class="pn">' + esc(m.player2Name || 'Spieler 2') + '</div><div class="big-score" style="font-size:1.6rem;font-weight:900">' + b + '</div><div class="small muted">Bummerl</div></div></div>' +
+      '<p class="small muted">' + esc(m.stageLabel || '') + ': Trage nur den <b>Bummerl-Endstand</b> ein – z. B. <b>7:1</b>, <b>7:3</b> oder <b>5:7</b>. Die einzelnen Partien (66 Augen, 1/2/3 Bummerl je Partie) werden nicht eingetragen. Wer 7 erreicht, gewinnt das Match. Einen laufenden Spielstand (z. B. 4:2) kannst du als Live-Zwischenstand speichern.</p>' +
+      '<h4 style="margin-top:12px">Bummerl-Endstand</h4>' +
+      '<div class="form-grid" style="align-items:end">' + field(1, m.player1Name) + field(2, m.player2Name) + '</div>' +
+      (decided ? '<div class="ok-box" style="margin-top:12px">✓ Match entschieden: <b>' + esc(a > b ? (m.player1Name || '') : (m.player2Name || '')) + '</b> gewinnt ' + a + ':' + b + ' Bummerl.</div>' : '') +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px">' +
+      '<button class="btn secondary" onclick="TP.closeModal()">Abbrechen</button>' +
+      '<button class="btn" id="score-live-btn" onclick="TP.scoreSave(true)" title="Zwischenstand für alle live sichtbar speichern">🔴 Live speichern</button>' +
+      '<button class="btn" id="score-save-btn" onclick="TP.scoreSave(false)">✓ Ergebnis speichern</button></div>' +
+      '<hr class="sep"><p class="small muted"><b>Sonderfälle:</b> Gegner nicht angetreten oder Freilos? Dann per „W.O.“ den anwesenden Spieler siegen lassen:</p>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      '<button class="btn secondary small" onclick="TP.scoreWalkover(1)">W.O. für ' + esc(m.player1Name || 'Spieler 1') + '</button>' +
+      '<button class="btn secondary small" onclick="TP.scoreWalkover(2)">W.O. für ' + esc(m.player2Name || 'Spieler 2') + '</button>' +
+      ((m.status === 'done' || m.status === 'live') ? '<button class="btn danger small" onclick="TP.scoreResetInModal()">↩ Ergebnis zurücksetzen</button>' : '') +
+      '</div>';
   }
 
   function scoreModalHtml() {
@@ -661,6 +694,7 @@
     var t = state.detail;
     var m = s.match;
     var g = TP.GAMES[t.game] || {};
+    if (t.game === 'schnapsen') return schnapsenScoreHtml(s, t, m);
     var wins = clientWins(t, s.sets);
     var need = t.scoringConfig.setsToWin;
     var decided = wins[0] >= need || wins[1] >= need;
@@ -714,7 +748,10 @@
     var m = (state.detail.matches || []).find(function (x) { return String(x.id) === String(matchId); });
     if (!m) return;
     var sets = (m.sets && m.sets.length) ? m.sets.map(function (s) { return { s1: String(s.s1), s2: String(s.s2) }; }) : [{ s1: '', s2: '' }];
-    TP._score = { match: m, sets: sets, error: '' };
+    var single = { s1: '', s2: '' };
+    if (m.score1 !== null && m.score1 !== undefined) single = { s1: String(m.score1), s2: String(m.score2) };
+    else if (sets.length === 1 && state.detail.game === 'schnapsen') single = { s1: sets[0].s1, s2: sets[0].s2 };
+    TP._score = { match: m, sets: sets, single: single, error: '' };
     renderScoreModal();
   };
   TP.scoreInput = function (i, side, val) {
@@ -725,6 +762,22 @@
     var nums = document.querySelectorAll('.score-head .big-score');
     if (nums[0]) nums[0].textContent = wins[0];
     if (nums[1]) nums[1].textContent = wins[1];
+  };
+  TP.scoreInputSingle = function (side, val) {
+    var s = TP._score; if (!s) return;
+    if (side === 1) s.single.s1 = val; else s.single.s2 = val;
+    var nums = document.querySelectorAll('.score-head .big-score');
+    if (nums[0]) nums[0].textContent = parseInt(s.single.s1, 10) || 0;
+    if (nums[1]) nums[1].textContent = parseInt(s.single.s2, 10) || 0;
+  };
+  TP.scoreStepSingle = function (side, delta) {
+    var s = TP._score; if (!s) return;
+    var cur = side === 1 ? s.single.s1 : s.single.s2;
+    var n = (parseInt(cur, 10) || 0) + delta;
+    if (n < 0) n = 0; if (n > 9) n = 9;
+    if (side === 1) s.single.s1 = String(n); else s.single.s2 = String(n);
+    renderScoreModal();
+    var el = $('bum-s' + side); if (el) el.focus();
   };
   TP.scoreStep = function (i, side, delta) {
     var s = TP._score; if (!s) return;
@@ -751,6 +804,19 @@
   };
   TP.scoreSave = function (live) {
     var s = TP._score; if (!s) return;
+    if (state.detail.game === 'schnapsen') {
+      var one = s.single || { s1: '', s2: '' };
+      if (one.s1 === '' || one.s2 === '' || one.s1 === null || one.s2 === null) {
+        s.error = 'Bitte den Bummerl-Endstand eintragen (z. B. 7:3).'; renderScoreModal(); return;
+      }
+      api('/api/matches/' + s.match.id + '/result', { method: 'POST', body: { sets: [{ s1: Number(one.s1), s2: Number(one.s2) }], live: !!live } })
+        .then(function (d) {
+          TP.closeModal();
+          TP.toast(live ? 'Live-Zwischenstand gespeichert – alle sehen ihn sofort.' : 'Ergebnis gespeichert. ✓');
+          applyDetail(d);
+        }).catch(function (e) { s.error = e.message; renderScoreModal(); });
+      return;
+    }
     var clean = s.sets.filter(function (x) { return !(x.s1 === '' && x.s2 === ''); })
       .map(function (x) { return { s1: x.s1 === '' ? null : Number(x.s1), s2: x.s2 === '' ? null : Number(x.s2) }; });
     if (!clean.length) { s.error = 'Bitte mindestens einen Satz / ein Spiel eintragen.'; renderScoreModal(); return; }

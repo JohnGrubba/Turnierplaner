@@ -238,15 +238,15 @@ function computeStandings(tournament, matches, playerMap) {
     sets.forEach((s) => {
       r1.pointsFor += s.s1; r1.pointsAgainst += s.s2;
       r2.pointsFor += s.s2; r2.pointsAgainst += s.s1;
-      // Schnapsen: setsWon/Lost carry Bummerl points (tie-break = Bummerldifferenz)
-      let award1 = 1; let award2 = 1;
+      // Schnapsen: the single set entry IS the final Bummerl score (e.g. 7:3),
+      // so Bummerl won/lost are the entered numbers themselves.
       if (tournament.game === 'schnapsen') {
-        const loser = Math.min(s.s1, s.s2);
-        const award = loser === 0 ? 3 : (loser < 33 ? 2 : 1);
-        award1 = award; award2 = award;
-      }
-      if (s.s1 > s.s2) { r1.setsWon += award1; r2.setsLost += award2; }
-      else if (s.s2 > s.s1) { r2.setsWon += award2; r1.setsLost += award1; }
+        if (s.s1 !== s.s2) {
+          r1.setsWon += s.s1; r1.setsLost += s.s2;
+          r2.setsWon += s.s2; r2.setsLost += s.s1;
+        }
+      } else if (s.s1 > s.s2) { r1.setsWon++; r2.setsLost++; }
+      else if (s.s2 > s.s1) { r2.setsWon++; r1.setsLost++; }
     });
     if (m.winner && String(m.winner) === String(m.player1)) {
       r1.won++; r2.lost++; r1.points += cfg.pointsWin; r2.points += cfg.pointsLoss;
@@ -270,6 +270,16 @@ function computeStandings(tournament, matches, playerMap) {
   Object.keys(groups).forEach((g) => {
     const rows = Object.values(groups[g]);
     rows.sort((a, b) => {
+      // Schnapsen ranking: most wins, then Bummerl point difference, then head-to-head
+      if (tournament.game === 'schnapsen') {
+        if (b.won !== a.won) return b.won - a.won;
+        const bdA = a.setsWon - a.setsLost; const bdB = b.setsWon - b.setsLost;
+        if (bdB !== bdA) return bdB - bdA;
+        const hwS = directWinner(a.playerId, b.playerId);
+        if (hwS && String(hwS) !== String(a.playerId)) return 1;
+        if (hwS && String(hwS) === String(a.playerId)) return -1;
+        return a.name.localeCompare(b.name, 'de');
+      }
       if (b.points !== a.points) return b.points - a.points;
       if (b.won !== a.won) return b.won - a.won;
       const sdA = a.setsWon - a.setsLost; const sdB = b.setsWon - b.setsLost;

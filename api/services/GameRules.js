@@ -10,8 +10,8 @@ const GAMES = {
     scoreLabel1: 'Augen',
     scoreLabel2: 'Augen',
     setNoun: 'Partie',
-    help: '2er Schnapsen wird auf Bummerl gespielt (fix): Jede Partie geht bis 66 Augen. Der Sieger erhält Bummerl-Punkte – Verlierer mit 33+ Augen: 1, unter 33 Augen („Schneider“): 2, 0 Augen („Schwarz“): 3. Wer zuerst 7 Bummerl erreicht, gewinnt das Match. Bei Gleichstand in der Tabelle zählt die Bummerldifferenz.',
-    example: '66:47 (+1) · 66:20 (+2 Schneider) · 66:0 (+3 Schwarz) · 66:40 (+1) → 7:0 Bummerl → Match gewonnen',
+    help: '2er Schnapsen wird auf Bummerl gespielt (fix 7): Ein Match besteht aus mehreren Partien bis 66 Augen, der Sieger jeder Partie erhält 1–3 Bummerl (Verlierer 33+ Augen: 1, unter 33: 2 „Schneider“, 0: 3 „Schwarz“). Eingegeben wird nur der fertige Bummerl-Endstand des Matchs (z. B. 7:3) – die einzelnen Partien werden nicht eingetragen. Wer 7 Bummerl erreicht, gewinnt das Match. In der Tabelle zählt bei Gleichstand die Bummerldifferenz.',
+    example: 'Bummerl-Endstand: 7:1 · 7:3 · 5:7  →  Seite mit 7 gewinnt das Match',
   },
   tischtennis: {
     key: 'tischtennis',
@@ -117,8 +117,32 @@ function evaluateSets(gameKey, rawCfg, sets, opts) {
   if (!clean.length) return { valid: false, error: 'Bitte mindestens einen Satz / ein Spiel eintragen.' };
   if (clean.length > 15) return { valid: false, error: 'Zu viele Sätze eingetragen.' };
 
+  // Schnapsen: only the final Bummerl score is entered (e.g. 7:3), no individual parties.
+  if (gameKey === 'schnapsen') {
+    if (clean.length !== 1) {
+      return { valid: false, error: 'Bitte nur den Bummerl-Endstand des Matchs eingeben (z. B. 7:3) – nicht die einzelnen Partien.' };
+    }
+    const a = clean[0].s1; const b = clean[0].s2;
+    if (a >= 7 && b >= 7) {
+      return { valid: false, error: 'Beide Spieler können nicht 7 oder mehr Bummerl haben – das Match endet, sobald jemand 7 erreicht.' };
+    }
+    const hi = Math.max(a, b);
+    if (hi > 9) {
+      return { valid: false, error: 'Ungültiger Bummerlstand ' + a + ':' + b + ' – möglich sind maximal 9 Bummerl (6 + 3 durch eine Schwarz-Partie).' };
+    }
+    const winnerSide = a >= 7 ? 1 : (b >= 7 ? 2 : null);
+    if (!winnerSide && !opts.allowUnfinished) {
+      return {
+        valid: false,
+        error: 'Das Match ist noch nicht entschieden: Es steht ' + a + ':' + b + ' Bummerl. Benötigt werden 7 Bummerl. Für einen Zwischenstand speichere als „Live“.',
+        clean, setWinners: [null], setAwards: [0], wins1: a, wins2: b, winnerSide: null,
+      };
+    }
+    return { valid: true, clean, setWinners: [winnerSide], setAwards: [winnerSide ? Math.min(a, b) : 0], wins1: a, wins2: b, winnerSide };
+  }
+
   const setWinners = [];
-  const setAwards = []; // schnapsen: Bummerl points per partie (1/2/3)
+  const setAwards = [];
   let wins1 = 0; let wins2 = 0;
   for (let i = 0; i < clean.length; i++) {
     const { s1: a, s2: b } = clean[i];

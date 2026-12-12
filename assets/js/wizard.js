@@ -123,11 +123,13 @@
       '<h3 style="margin-top:18px">Wertungsregeln für ' + esc(g.label) + '</h3>' +
       '<div class="help-box" id="wz-game-help">' + g.help + '<br><span class="muted small">Beispiel: ' + esc(g.example) + '</span></div>' +
       '<div class="form-grid" style="margin-top:12px">' +
-      '<div class="field"><label for="wz-setTarget">' + (w.game === 'drehfussball' ? 'Toreziel pro Spiel' : w.game === 'schnapsen' ? 'Punkteziel pro Partie (fix 66)' : 'Punkteziel pro Satz') + '</label>' +
-      '<input id="wz-setTarget" type="number" min="1" value="' + esc(w.scoring.setTarget) + '"' + (w.game === 'schnapsen' ? ' disabled' : '') + '>' +
-      '<div class="hint">' + (w.game === 'schnapsen' ? 'Beim Schnapsen endet jede Partie bei 66 Punkten.' : w.game === 'tischtennis' ? 'Verlängerung um 2 bei Gleichstand ist fest eingestellt.' : 'Üblich sind 5 Tore (schnell) oder 10 Tore (lang).') + '</div></div>' +
+      '<div class="field"><label for="wz-setTarget">' + (w.game === 'drehfussball' ? 'Toreziel pro Spiel' : w.game === 'schnapsen' ? 'Partie-Ziel (fix, zur Info)' : 'Punkteziel pro Satz') + '</label>' +
       (w.game === 'schnapsen'
-        ? '<div class="field"><label for="wz-setsToWin">Match gewinnt, wer zuerst … Bummerl gewinnt</label><input id="wz-setsToWin" type="text" value="7 Bummerl (fix)" disabled><div class="hint">Bummerlwertung: Partie-Sieg = 1 Punkt (Verlierer 33+ Augen), 2 Punkte unter 33 („Schneider“), 3 Punkte bei 0 Augen („Schwarz“).</div></div>'
+        ? '<input id="wz-setTarget" type="text" value="66 Augen (fix)" disabled>'
+        : '<input id="wz-setTarget" type="number" min="1" value="' + esc(w.scoring.setTarget) + '">') +
+      '<div class="hint">' + (w.game === 'schnapsen' ? 'Nur zur Info: Eine Partie endet bei 66 Augen. Eingegeben wird nur der Bummerl-Endstand.' : w.game === 'tischtennis' ? 'Verlängerung um 2 bei Gleichstand ist fest eingestellt.' : 'Üblich sind 5 Tore (schnell) oder 10 Tore (lang).') + '</div></div>' +
+      (w.game === 'schnapsen'
+        ? '<div class="field"><label for="wz-setsToWin">Match gewinnt, wer zuerst … Bummerl gewinnt</label><input id="wz-setsToWin" type="text" value="7 Bummerl (fix)" disabled><div class="hint">Eingegeben wird nur der Bummerl-Endstand (z. B. 7:3) – nicht die einzelnen Partien.</div></div>'
         : '<div class="field"><label for="wz-setsToWin">Match gewinnt, wer zuerst … ' + (w.game === 'tischtennis' ? 'Sätze' : 'Spiele') + ' gewinnt</label>' +
       '<select id="wz-setsToWin">' + [1, 2, 3, 4].map(function (n) {
         var bo = n === 1 ? 'Einzelspiel' : 'Best of ' + (n * 2 - 1);

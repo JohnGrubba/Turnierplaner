@@ -4,7 +4,7 @@ Echtzeit-Turniermanager (PWA) mit **Sails.js** — sobald jemand eine Seite offe
 
 ## Spiele
 
-- **♠ 2er Schnapsen** — Bummerlwertung (fix): Partien bis 66 Augen, 1/2/3 Bummerl je nach Verlierer-Augen (33+ / Schneider <33 / Schwarz 0), Match bis 7 Bummerl; Tabellen-Tie-Break = Bummerldifferenz
+- **♠ 2er Schnapsen** — Bummerlwertung (fix 7): Eingegeben wird nur der Bummerl-Endstand des Matchs (z. B. 7:3, 5:7), nicht die einzelnen Partien. Tabellen-Ranking: Siege → Bummerldifferenz → Direktvergleich.
 - **🏓 Tischtennis** — Sätze bis 11 (Verlängerung um 2), Match „Best of …“
 - **⚽ Drehfußball** — Spiele bis Toreziel (5/10), auch als feste Teams („Lisa & Jonas“)
 

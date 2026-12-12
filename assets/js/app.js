@@ -4,10 +4,10 @@
   var TP = window.TP = window.TP || {};
 
   TP.GAMES = {
-    schnapsen: { label: '2er Schnapsen', icon: '♠', color: '#7c3aed', setNoun: 'Partie', setNounPlural: 'Bummerl', unit: 'Augen', scoreLabel: 'Augen',
+    schnapsen: { label: '2er Schnapsen', icon: '♠', color: '#7c3aed', setNoun: 'Partie', setNounPlural: 'Bummerl', unit: 'Bummerl', scoreLabel: 'Bummerl',
       defaults: { setTarget: 66, setsToWin: 7, pointsWin: 2, pointsLoss: 0 },
-      help: 'Schnapsen wird auf <b>Bummerl</b> gespielt (fix 7): Jede Partie geht bis <b>66 Augen</b>. Der Sieger erhält Bummerl-Punkte – Verlierer 33+ Augen: <b>1</b>, unter 33 („Schneider“): <b>2</b>, 0 Augen („Schwarz“): <b>3</b>. Wer zuerst <b>7 Bummerl</b> hat, gewinnt das Match. In der Tabelle zählt bei Gleichstand die <b>Bummerldifferenz</b>.',
-      example: '66:47 (+1) · 66:20 (+2) · 66:0 (+3) · 66:40 (+1) → 7:0 Bummerl' },
+      help: 'Schnapsen wird auf <b>Bummerl</b> gespielt (fix 7): Ein Match besteht aus Partien bis 66 Augen, jede gewonnene Partie gibt 1–3 Bummerl (Verlierer 33+ Augen: <b>1</b>, unter 33 „Schneider“: <b>2</b>, 0 „Schwarz“: <b>3</b>). Eingegeben wird nur der <b>Bummerl-Endstand</b>, z. B. <b>7:3</b> – nicht die einzelnen Partien. Wer 7 erreicht, gewinnt. Tabelle: Siege → Bummerldifferenz → Direktvergleich.',
+      example: 'Endstand: 7:1 · 7:3 · 5:7 → Seite mit 7 gewinnt' },
     tischtennis: { label: 'Tischtennis', icon: '🏓', color: '#0284c7', setNoun: 'Satz', setNounPlural: 'Sätze', unit: 'Punkte', scoreLabel: 'Punkte',
       defaults: { setTarget: 11, setsToWin: 3, pointsWin: 2, pointsLoss: 0 },
       help: 'Ein Satz geht bis <b>11 Punkte</b>, bei Gleichstand wird um 2 verlängert (z. B. 12:10). Das Match endet nach der Zielanzahl gewonnener Sätze (Standard 3 = „Best of 5“).',
