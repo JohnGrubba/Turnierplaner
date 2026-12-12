@@ -53,7 +53,7 @@
     return n || '<span class="muted" style="font-weight:500;font-style:italic">Noch offen</span>';
   }
 
-  TP.matchCard = function (m, t) {
+  TP.matchCard = function (m, t, extraClass) {
     var can = t.canManage;
     var w1 = m.winner && String(m.winner) === String(m.player1);
     var w2 = m.winner && String(m.winner) === String(m.player2);
@@ -74,7 +74,7 @@
     } else if (can && (!m.player1 || !m.player2) && m.status !== 'void') {
       actions = '<div class="small muted" style="margin-top:6px">⏳ Wartet darauf, dass beide Spieler feststehen (z. B. nach dem vorigen Spiel).</div>';
     }
-    return '<article class="match-card ' + esc(m.status) + '">' +
+    return '<article class="match-card ' + esc(m.status) + (extraClass ? ' ' + esc(extraClass) : '') + '" data-mid="' + m.id + '">' +
       '<div class="match-top"><span>' + esc(m.stageLabel || m.stage) + (m.matchNumber ? ' · Spiel ' + m.matchNumber : '') + '</span>' +
       (m.court ? '<span>📍 ' + esc(m.court) + '</span>' : '') +
       (m.scheduledAt ? '<span>🕐 ' + esc(m.scheduledAt) + '</span>' : '') +
@@ -87,7 +87,7 @@
       actions + '</article>';
   };
 
-  function standingsHtml(t) {
+  function standingsHtml(t, collapsible) {
     var groups = t.standings || {};
     var keys = Object.keys(groups);
     if (!keys.length) return '';
@@ -102,7 +102,7 @@
       var rows = groups[gk] || [];
       if (!rows.length) return;
       html += '<h3 style="margin:12px 0 8px">' + (gk === 'Liga' ? 'Liga' : 'Gruppe ' + esc(gk)) + '</h3>' +
-        '<div class="table-wrap"><table><thead><tr><th>#</th><th>Spieler</th><th class="num">Sp</th><th class="num">Pkt</th><th class="num">S–N</th>' +
+        '<div class="table-wrap"><table class="standings-table"><thead><tr><th>#</th><th>Spieler</th><th class="num">Sp</th><th class="num">Pkt</th><th class="num">S–N</th>' +
         '<th class="num">' + (t.game === 'schnapsen' ? 'Spielpunkte' : (t.game === 'tischtennis' ? 'Sätze' : g.setNounPlural)) + '</th>' + (t.game === 'schnapsen' ? '' : '<th class="num">' + unitHeader + '</th>') + '<th>Form</th></tr></thead><tbody>' +
         rows.map(function (r) {
           var qual = t.format === 'group-knockout' && r.rank <= (parseInt(fc.advancePerGroup, 10) || 2) && (hasKnockout || groupComplete);
@@ -111,11 +111,20 @@
             '<td class="num">' + r.played + '</td><td class="num"><b>' + r.points + '</b></td><td class="num">' + r.won + '–' + r.lost + '</td>' +
             '<td class="num">' + r.setsWon + ':' + r.setsLost + '</td>' + (t.game === 'schnapsen' ? '' : '<td class="num">' + r.pointsFor + ':' + r.pointsAgainst + '</td>') +
             '<td>' + (r.form || []).slice(-5).map(function (f) { return '<span class="form-dot ' + f + '">' + f + '</span>'; }).join('') + '</td></tr>';
-        }).join('') + '</tbody></table></div>' +
-        '<p class="small muted" style="margin-top:6px">' + (t.game === 'schnapsen'
-          ? 'Sortierung: <b>Siege → Punktedifferenz (Spielpunkte) → Direktvergleich</b> (Spalte „Spielpunkte“ = gewonnene:verlorene Spielpunkte über alle Bummerl).'
-          : 'Sortierung: Punkte → Siege → ' + (t.game === 'tischtennis' ? 'Satzdifferenz' : 'Spieldifferenz') + ' → Punktedifferenz → Direktvergleich. Sieg = ' + t.scoringConfig.pointsWin + ' Pkt., Niederlage = ' + t.scoringConfig.pointsLoss + ' Pkt.') + '</p>';
+        }).join('') + '</tbody></table></div>';
     });
+    html += '<p class="small muted" style="margin-top:6px">' + (t.game === 'schnapsen'
+      ? 'Sortierung: <b>Siege → Punktedifferenz (Spielpunkte) → Direktvergleich</b> (Spalte „Spielpunkte“ = gewonnene:verlorene Spielpunkte über alle Bummerl).'
+      : 'Sortierung: Punkte → Siege → ' + (t.game === 'tischtennis' ? 'Satzdifferenz' : 'Spieldifferenz') + ' → Punktedifferenz → Direktvergleich. Sieg = ' + t.scoringConfig.pointsWin + ' Pkt., Niederlage = ' + t.scoringConfig.pointsLoss + ' Pkt.') + '</p>';
+    if (collapsible) {
+      var leaders = keys.map(function (gk) {
+        var top = (groups[gk] || [])[0];
+        return (gk === 'Liga' ? 'Liga' : 'Gruppe ' + gk) + (top ? ': <b>' + esc(top.name) + '</b>' : '');
+      }).join(' · ');
+      var title = t.format === 'round-robin' ? '📊 Ligatabelle' : '📊 Gruppenphase';
+      var inner = html.replace('<h2 class="section-title">' + (t.format === 'round-robin' ? '📊 Ligatabelle' : '📊 Gruppentabellen') + '</h2>', '');
+      return '<details class="group-details"><summary>' + title + ' <span class="summary-meta">' + leaders + '</span></summary><div>' + inner + '</div></details>';
+    }
     return html;
   }
 
@@ -170,25 +179,91 @@
     return Object.keys(byRound).map(function (k) { return byRound[k]; }).sort(function (a, b) { return a.round - b.round; });
   }
 
-  function bracketSectionHtml(title, matches, t) {
+  function bracketSectionHtml(title, matches, t, mode) {
     if (!matches.length) return '';
     var cols = bracketColumns(matches);
-    return '<h3 class="section-title">' + esc(title) + '</h3><div class="bracket">' + cols.map(function (col) {
+    return '<h3 class="section-title">' + esc(title) + '</h3><div class="bracket-scroll"><div class="bracket-inner" data-mode="' + esc(mode || 'tree') + '">' + cols.map(function (col) {
       return '<div class="bracket-round"><h4>' + esc(col.label) + '</h4><div class="stack">' +
-        col.matches.map(function (m) { return TP.matchCard(m, t); }).join('') + '</div></div>';
-    }).join('') + '</div>';
+        col.matches.map(function (m) { return TP.matchCard(m, t, 'b-match'); }).join('') + '</div></div>';
+    }).join('') + '<svg class="bracket-links" aria-hidden="true"></svg></div></div>';
+  }
+
+  // Draws curved connector branches between feeder matches and their target match.
+  // Modes: 'tree' = classic single-elim pairing (2 feeders -> 1 target);
+  // 'loser' = double-elim loser bracket (pool<->drop alternating pattern).
+  TP.drawBracketLinks = function () {
+    document.querySelectorAll('.bracket-inner').forEach(function (inner) {
+      var svg = inner.querySelector('svg.bracket-links');
+      if (!svg) return;
+      var rounds = inner.querySelectorAll('.bracket-round');
+      if (rounds.length < 2 || !inner.offsetWidth) { if (svg) svg.innerHTML = ''; return; }
+      var base = inner.getBoundingClientRect();
+      svg.setAttribute('width', inner.scrollWidth);
+      svg.setAttribute('height', inner.scrollHeight);
+      svg.style.width = inner.scrollWidth + 'px';
+      svg.style.height = inner.scrollHeight + 'px';
+      function center(el, right) {
+        var r = el.getBoundingClientRect();
+        return { x: (right ? r.right : r.left) - base.left, y: r.top + r.height / 2 - base.top };
+      }
+      function link(fromEl, toEl) {
+        var a = center(fromEl, true); var b = center(toEl, false);
+        var dx = Math.max(24, (b.x - a.x) / 2);
+        var done = fromEl.classList.contains('done');
+        return '<path d="M ' + a.x.toFixed(1) + ' ' + a.y.toFixed(1) +
+          ' C ' + (a.x + dx).toFixed(1) + ' ' + a.y.toFixed(1) + ', ' + (b.x - dx).toFixed(1) + ' ' + b.y.toFixed(1) + ', ' + b.x.toFixed(1) + ' ' + b.y.toFixed(1) +
+          '" fill="none" stroke="' + (done ? '#5da99a' : '#c3d9d3') + '" stroke-width="' + (done ? 2.5 : 2) + '"/>';
+      }
+      var mode = inner.getAttribute('data-mode') || 'tree';
+      var paths = '';
+      var roundCards = [];
+      rounds.forEach(function (r) { roundCards.push(Array.prototype.slice.call(r.querySelectorAll('.match-card'))); });
+      if (mode === 'loser') {
+        // rounds alternate: pool, drop, pool, drop ... pool[i] -> drop[i]; drop pairs -> next pool
+        for (var ri = 0; ri < roundCards.length - 1; ri++) {
+          var from = roundCards[ri]; var to = roundCards[ri + 1];
+          var isPoolRound = (ri % 2 === 0);
+          if (isPoolRound) {
+            to.forEach(function (target, ti) { if (from[ti]) paths += link(from[ti], target); });
+          } else {
+            to.forEach(function (target, ti) {
+              if (from[ti * 2]) paths += link(from[ti * 2], target);
+              if (from[ti * 2 + 1]) paths += link(from[ti * 2 + 1], target);
+            });
+          }
+        }
+      } else {
+        for (var rj = 1; rj < roundCards.length; rj++) {
+          var prev = roundCards[rj - 1];
+          roundCards[rj].forEach(function (target, ti) {
+            if (prev[ti * 2]) paths += link(prev[ti * 2], target);
+            if (prev[ti * 2 + 1]) paths += link(prev[ti * 2 + 1], target);
+          });
+        }
+      }
+      svg.innerHTML = paths;
+    });
+  };
+  if (!TP._bracketWired) {
+    TP._bracketWired = true;
+    var bracketResizeTimer = null;
+    window.addEventListener('resize', function () {
+      if (bracketResizeTimer) clearTimeout(bracketResizeTimer);
+      bracketResizeTimer = setTimeout(function () { TP.drawBracketLinks(); }, 150);
+    });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { TP.drawBracketLinks(); });
   }
 
   function bracketHtml(t) {
     var ms = t.matches || [];
     var html = '';
     if (t.format === 'double-elimination') {
-      html += bracketSectionHtml('🌲 Gewinnerbaum', ms.filter(function (m) { return m.bracket === 'winner'; }), t);
-      html += bracketSectionHtml('🌿 Verliererbaum', ms.filter(function (m) { return m.bracket === 'loser'; }), t);
+      html += bracketSectionHtml('🌲 Gewinnerbaum', ms.filter(function (m) { return m.bracket === 'winner'; }), t, 'tree');
+      html += bracketSectionHtml('🌿 Verliererbaum', ms.filter(function (m) { return m.bracket === 'loser'; }), t, 'loser');
       var gf = ms.filter(function (m) { return m.bracket === 'grand-final'; });
       if (gf.length) {
-        html += '<h3 class="section-title">👑 Grand Final</h3><div class="bracket"><div class="bracket-round"><h4>Finale</h4><div class="stack">' +
-          gf.map(function (m) { return TP.matchCard(m, t); }).join('') + '</div></div></div>' +
+        html += '<h3 class="section-title">👑 Grand Final</h3><div class="match-list" style="max-width:460px">' +
+          gf.map(function (m) { return TP.matchCard(m, t); }).join('') + '</div>' +
           '<p class="small muted">Gewinnt die Person aus dem Verliererbaum das erste Grand Final, folgt hier ein entscheidendes Reset-Spiel.</p>';
       }
       return html;
@@ -197,8 +272,8 @@
     var third = ms.filter(function (m) { return m.stage === 'third-place'; });
     html += bracketSectionHtml(t.format === 'round-robin' ? '🎯 Playoffs' : '🎯 K.o.-Baum', ko, t);
     if (third.length) {
-      html += '<h3 class="section-title">🥉 Spiel um Platz 3</h3><div class="bracket"><div class="bracket-round"><h4>Bronze</h4><div class="stack">' +
-        third.map(function (m) { return TP.matchCard(m, t); }).join('') + '</div></div></div>';
+      html += '<h3 class="section-title">🥉 Spiel um Platz 3</h3><div class="match-list" style="max-width:460px">' +
+        third.map(function (m) { return TP.matchCard(m, t); }).join('') + '</div>';
     }
     if (!ko.length) {
       if (t.canManage && (t.format === 'group-knockout' || (t.format === 'round-robin' && t.formatConfig && t.formatConfig.includePlayoffs))) {
@@ -252,31 +327,41 @@
         (t.podium && t.podium[0] && t.podium[0].prize > 0 ? '<p class="money" style="margin-top:6px">💰 ' + TP.money(t.podium[0].prize) + '</p>' : '') + '</div>';
     }
     html += podiumHtml(t);
-    html += standingsHtml(t);
 
-    var rights = t.formatConfig && t.scoringConfig ? '' : '';
-    html += '<div class="help-box" style="margin-top:14px"><b>So wird gewertet (' + esc(g.label) + '):</b> ' + g.help.replace(/<[^>]+>/g, '') +
-      ' Matchziel: zuerst <b>' + t.scoringConfig.setsToWin + '</b> ' + (t.game === 'schnapsen' ? 'Bummerl' : (t.game === 'tischtennis' ? 'Sätze' : 'Spiele')) + ' gewinnen. In Tabellen: Sieg = ' + t.scoringConfig.pointsWin + ' Pkt.</div>';
+    var koMatches = (t.matches || []).filter(function (m) {
+      return m.bracket === 'knockout' || m.bracket === 'playoff' || m.bracket === 'winner' || m.bracket === 'loser' || m.bracket === 'grand-final' || m.stage === 'third-place';
+    });
+    var koActive = koMatches.length > 0 || t.status === 'knockout' || t.status === 'finished';
 
     var next = (t.matches || []).filter(function (m) { return m.status === 'live' || (m.status === 'ready' && m.player1 && m.player2); }).slice(0, 6);
-    if (next.length) {
-      html += '<h2 class="section-title">▶️ Nächste / laufende Spiele</h2><div class="match-list">' +
-        next.map(function (m) { return TP.matchCard(m, t); }).join('') + '</div>';
-    }
+    var nextHtml = next.length ? '<h2 class="section-title">▶️ Nächste / laufende Spiele</h2><div class="match-list">' +
+      next.map(function (m) { return TP.matchCard(m, t); }).join('') + '</div>' : '';
     var recent = (t.matches || []).filter(function (m) { return m.status === 'done'; }).slice(-5).reverse();
-    if (recent.length) {
-      html += '<h2 class="section-title">🧾 Zuletzt beendet</h2><div class="match-list">' +
-        recent.map(function (m) { return TP.matchCard(m, t); }).join('') + '</div>';
+    var recentHtml = recent.length ? '<h2 class="section-title">🧾 Zuletzt beendet</h2><div class="match-list">' +
+      recent.map(function (m) { return TP.matchCard(m, t); }).join('') + '</div>' : '';
+    var bracket = bracketHtml(t);
+    var bracketHasCards = bracket.indexOf('match-card') >= 0;
+    var helpHtml = '<details class="group-details"><summary>ℹ️ Wertung &amp; Regeln <span class="summary-meta">' + esc(g.label) + '</span></summary><div><p style="margin:10px 0 0">' + g.help.replace(/<[^>]+>/g, '') +
+      ' Matchziel: zuerst <b>' + t.scoringConfig.setsToWin + '</b> ' + (t.game === 'schnapsen' ? 'Bummerl' : (t.game === 'tischtennis' ? 'Sätze' : 'Spiele')) + ' gewinnen. In Tabellen: Sieg = ' + t.scoringConfig.pointsWin + ' Pkt.</p></div></details>';
+
+    if (koActive) {
+      // K.o. is the main event now: next matches + bracket first, group phase collapsible below
+      html += nextHtml;
+      if (bracketHasCards) html += bracket;
+      html += '<div style="margin-top:16px">' + prizesHtml(t) + '</div>';
+      html += recentHtml;
+      html += standingsHtml(t, true);
+    } else {
+      // group/league phase active: table first, then matches
+      html += standingsHtml(t, false);
+      html += nextHtml;
+      html += recentHtml;
+      if (bracketHasCards) html += bracket;
+      html += '<div style="margin-top:16px">' + prizesHtml(t) + '</div>';
     }
-    if (t.format !== 'round-robin' || (t.formatConfig && t.formatConfig.includePlayoffs)) {
-      var bracket = bracketHtml(t);
-      if (bracket.indexOf('match-card') >= 0) html += '<h2 class="section-title">🎯 K.o.-Baum</h2>' + bracket;
-    } else if (t.format === 'group-knockout') {
-      html += bracketHtml(t);
-    }
-    html += '<div style="margin-top:16px">' + prizesHtml(t) + '</div>';
+    html += helpHtml;
     html += '<div class="card" style="margin-top:14px"><h3>👥 Teilnehmer (' + (t.participants || []).length + ')</h3><div class="chip-row">' +
-      (t.participants || []).map(function (p) { return '<span class="player-chip" style="cursor:default">' + esc(p.name) + '</span>'; }).join('') + '</div></div>';
+      (t.participants || []).map(function (pp) { return '<span class="player-chip" style="cursor:default">' + esc(pp.name) + '</span>'; }).join('') + '</div></div>';
     if (t.description) html += '<div class="card" style="margin-top:14px"><h3>ℹ️ Beschreibung</h3><p style="white-space:pre-wrap;margin:0">' + esc(t.description) + '</p></div>';
     return html;
   }
@@ -411,6 +496,7 @@
       '<div id="detail-body">' + tabHtml + '</div>'
     );
 
+    requestAnimationFrame(function () { TP.drawBracketLinks(); });
     // bind match filters
     var mfq = $('mf-q'), mfs = $('mf-stage'), mfst = $('mf-status');
     if (mfq) mfq.oninput = function (e) { state.matchFilter.q = e.target.value; TP.renderDetail(); var el = $('mf-q'); if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (_) {} } };
