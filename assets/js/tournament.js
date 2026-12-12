@@ -440,6 +440,7 @@
   function applyDetail(d) {
     if (!d.tournament) return;
     state.detail = d.tournament;
+    TP._scrollTopNext = false; // after a save/action: keep scroll position
     TP.renderDetail();
   }
   TP.applyDetail = applyDetail;
@@ -713,10 +714,9 @@
       '<button type="button" class="btn secondary small" onclick="TP.scoreAddSet()">+ ' + (t.game === 'tischtennis' ? 'Satz' : (t.game === 'schnapsen' ? 'Bummerl' : 'Spiel')) + ' hinzufügen</button>' +
       '<button type="button" class="btn ghost small" onclick="TP.scoreRemoveLast()">Letzte Zeile löschen</button></div>' +
       (decided ? '<div class="ok-box">✓ Match entschieden: <b>' + esc(wins[0] > wins[1] ? (m.player1Name || '') : (m.player2Name || '')) + '</b> gewinnt ' + wins[0] + ':' + wins[1] + '.</div>' : '') +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px">' +
-      '<span id="score-live-note" class="small muted" style="margin-right:auto">● Jede Änderung wird sofort live übertragen – kein separater Live-Knopf nötig.</span>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px">' +
       '<button class="btn secondary" onclick="TP.closeModal()">Abbrechen</button>' +
-      '<button class="btn" id="score-save-btn" onclick="TP.scoreSave(false)" title="Spiel abschließen (Sieger wird in Folgerunden übernommen)">✓ Ergebnis speichern</button></div>' +
+      '<button class="btn" id="score-save-btn" onclick="TP.scoreSave(false)" title="Ergebnis speichern und an alle übertragen">💾 Speichern</button></div>' +
       '<hr class="sep"><p class="small muted"><b>Sonderfälle:</b> Gegner nicht angetreten oder Freilos? Dann per „W.O.“ (Walk-over) den anwesenden Spieler siegen lassen:</p>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
       '<button class="btn secondary small" onclick="TP.scoreWalkover(1)">W.O. für ' + esc(m.player1Name || 'Spieler 1') + '</button>' +
@@ -740,28 +740,6 @@
     TP._score = { match: m, sets: sets, error: '' };
     renderScoreModal();
   };
-  function scheduleScoreAutosave() {
-    var s = TP._score; if (!s) return;
-    if (s._autosaveTimer) clearTimeout(s._autosaveTimer);
-    var matchId = s.match.id;
-    s._autosaveTimer = setTimeout(function () {
-      var cur = TP._score;
-      if (!cur || String(cur.match.id) !== String(matchId)) return;
-      var clean = cur.sets.filter(function (x) { return !(x.s1 === '' && x.s2 === ''); })
-        .map(function (x) { return { s1: x.s1 === '' ? null : Number(x.s1), s2: x.s2 === '' ? null : Number(x.s2) }; });
-      if (!clean.length || clean.some(function (x) { return x.s1 === null || x.s2 === null; })) return;
-      api('/api/matches/' + matchId + '/result', { method: 'POST', body: { sets: clean, live: true, liveOnly: true } })
-        .then(function () {
-          var n = $('score-live-note');
-          if (n) n.innerHTML = '● <b style="color:var(--green)">Live übertragen</b> ' + new Date().toLocaleTimeString('de-DE');
-        })
-        .catch(function () {
-          var n = $('score-live-note');
-          if (n) n.textContent = '● Live-Vorschau folgt, sobald die Eingabe gültig ist (z. B. Satz vollständig).';
-        });
-    }, 600);
-  }
-
   TP.scoreInput = function (i, side, val) {
     var s = TP._score; if (!s) return;
     if (side === 1) s.sets[i].s1 = val; else s.sets[i].s2 = val;
@@ -770,7 +748,6 @@
     var nums = document.querySelectorAll('.score-head .big-score');
     if (nums[0]) nums[0].textContent = wins[0];
     if (nums[1]) nums[1].textContent = wins[1];
-    scheduleScoreAutosave();
   };
   TP.scoreStep = function (i, side, delta) {
     var s = TP._score; if (!s) return;
@@ -783,20 +760,17 @@
     // rows have 2 inputs each; focus the stepped one
     var idx = i * 2 + (side - 1);
     if (inputs[idx]) { inputs[idx].focus(); }
-    scheduleScoreAutosave();
   };
   TP.scoreAddSet = function () {
     var s = TP._score; if (!s) return;
     s.sets.push({ s1: '', s2: '' });
     renderScoreModal();
-    scheduleScoreAutosave();
     var inputs = document.querySelectorAll('#score-rows input');
     if (inputs.length) inputs[inputs.length - 2].focus();
   };
   TP.scoreRemoveLast = function () {
     var s = TP._score; if (!s || s.sets.length <= 1) { if (s) { s.sets = [{ s1: '', s2: '' }]; renderScoreModal(); } return; }
     s.sets.pop(); renderScoreModal();
-    scheduleScoreAutosave();
   };
   TP.scoreSave = function (live) {
     var s = TP._score; if (!s) return;

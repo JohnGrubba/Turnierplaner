@@ -134,6 +134,7 @@
   function refreshForEvent(kind) {
     if (state.publicSlug && state.detail) {
       TP.loadDetail(null, state.publicSlug).then(function () {
+        TP._scrollTopNext = false;
         if (TP.renderDetail) TP.renderDetail();
       }).catch(function () {});
       return;
@@ -143,11 +144,12 @@
       var id = state.detail.id;
       var slug = state.publicSlug;
       TP.loadDetail(id, slug).then(function () {
+        TP._scrollTopNext = false;
         if (TP.renderDetail) TP.renderDetail();
       }).catch(function () {});
       return;
     }
-    if (h.indexOf('#/players') === 0 && kind !== 'match') { route(); return; }
+    if (h.indexOf('#/players') === 0 && kind !== 'match') { TP._suppressScrollTopOnce = true; route(); return; }
     if (h === '#/' || h === '') { loadDashboardList().then(function () { if ($('tlist')) $('tlist').innerHTML = tournamentCardsHtml(); }).catch(function () {}); }
   }
   TP.scheduleRefresh = scheduleRefresh;
@@ -225,7 +227,22 @@
   }
   TP.shellHtml = shellHtml;
 
-  function setPage(html) { var p = $('page'); if (p) p.innerHTML = html; window.scrollTo({ top: 0 }); }
+  // Scroll semantics: only real navigation (hashchange -> route()) scrolls to top.
+  // Every re-render after a change (socket refresh, save actions, tab switches)
+  // preserves the current scroll position.
+  function setPage(html) {
+    var p = $('page'); if (!p) return;
+    var toTop = !!TP._scrollTopNext;
+    TP._scrollTopNext = false;
+    var y = window.scrollY || 0;
+    p.innerHTML = html;
+    if (toTop) {
+      window.scrollTo(0, 0);
+    } else {
+      window.scrollTo(0, y);
+      requestAnimationFrame(function () { window.scrollTo(0, y); });
+    }
+  }
   TP.setPage = setPage;
 
   TP.goNew = function () { navigate('#/tournaments/new'); };
@@ -560,6 +577,8 @@
   }
 
   function route() {
+    TP._scrollTopNext = !TP._suppressScrollTopOnce;
+    TP._suppressScrollTopOnce = false;
     var r = parseHash();
     var path = r.path;
     // /public/:slug served as path (shared link without hash)
