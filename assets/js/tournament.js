@@ -57,7 +57,7 @@
     var can = t.canManage;
     var w1 = m.winner && String(m.winner) === String(m.player1);
     var w2 = m.winner && String(m.winner) === String(m.player2);
-    var setsLine = (t.game !== 'schnapsen' && m.sets && m.sets.length)
+    var setsLine = (m.sets && m.sets.length)
       ? '<div class="sets-line">' + m.sets.map(function (s) { return s.s1 + ':' + s.s2; }).join(' · ') + (m.isWalkover ? '' : '') + '</div>' : '';
     var score = '';
     if ((m.status === 'done' || m.status === 'live') && m.score1 !== null && m.score1 !== undefined) {
@@ -103,7 +103,7 @@
       if (!rows.length) return;
       html += '<h3 style="margin:12px 0 8px">' + (gk === 'Liga' ? 'Liga' : 'Gruppe ' + esc(gk)) + '</h3>' +
         '<div class="table-wrap"><table><thead><tr><th>#</th><th>Spieler</th><th class="num">Sp</th><th class="num">Pkt</th><th class="num">S–N</th>' +
-        '<th class="num">' + (t.game === 'schnapsen' ? 'Bummerl' : (t.game === 'tischtennis' ? 'Sätze' : g.setNounPlural)) + '</th>' + (t.game === 'schnapsen' ? '' : '<th class="num">' + unitHeader + '</th>') + '<th>Form</th></tr></thead><tbody>' +
+        '<th class="num">' + (t.game === 'schnapsen' ? 'Spielpunkte' : (t.game === 'tischtennis' ? 'Sätze' : g.setNounPlural)) + '</th>' + (t.game === 'schnapsen' ? '' : '<th class="num">' + unitHeader + '</th>') + '<th>Form</th></tr></thead><tbody>' +
         rows.map(function (r) {
           var qual = t.format === 'group-knockout' && r.rank <= (parseInt(fc.advancePerGroup, 10) || 2) && (hasKnockout || groupComplete);
           return '<tr' + (qual ? ' class="qual"' : '') + '><td><b>' + r.rank + '</b></td>' +
@@ -113,7 +113,7 @@
             '<td>' + (r.form || []).slice(-5).map(function (f) { return '<span class="form-dot ' + f + '">' + f + '</span>'; }).join('') + '</td></tr>';
         }).join('') + '</tbody></table></div>' +
         '<p class="small muted" style="margin-top:6px">' + (t.game === 'schnapsen'
-          ? 'Sortierung: <b>Siege → Bummerldifferenz → Direktvergleich</b> (Spalte „Bummerl“ = gewonnene:verlorene Bummerl).'
+          ? 'Sortierung: <b>Siege → Punktedifferenz (Spielpunkte) → Direktvergleich</b> (Spalte „Spielpunkte“ = gewonnene:verlorene Spielpunkte über alle Bummerl).'
           : 'Sortierung: Punkte → Siege → ' + (t.game === 'tischtennis' ? 'Satzdifferenz' : 'Spieldifferenz') + ' → Punktedifferenz → Direktvergleich. Sieg = ' + t.scoringConfig.pointsWin + ' Pkt., Niederlage = ' + t.scoringConfig.pointsLoss + ' Pkt.') + '</p>';
     });
     return html;
@@ -634,7 +634,7 @@
     if (hi === lo) return false;
     var cfg = t.scoringConfig || {};
     var target = cfg.setTarget || 11;
-    if (t.game === 'schnapsen') return hi >= 66 && lo < 66;
+    if (t.game === 'schnapsen') return hi >= 7 && lo < 7;
     if (cfg.winByTwo) {
       if (hi < target) return false;
       if (hi === target) return lo <= target - 2;
@@ -647,46 +647,9 @@
     sets.forEach(function (s) {
       if (s.s1 === '' || s.s1 === null || s.s2 === '' || s.s2 === null) return;
       if (!clientComplete(t, s.s1, s.s2)) return;
-      var award = 1;
-      if (t.game === 'schnapsen') {
-        // single entry = final Bummerl score; wins are the entered numbers
-        return [Number(sets[0].s1) || 0, Number(sets[0].s2) || 0];
-      }
-      if (Number(s.s1) > Number(s.s2)) w1 += award; else w2 += award;
+      if (Number(s.s1) > Number(s.s2)) w1++; else w2++;
     });
     return [w1, w2];
-  }
-
-  function schnapsenScoreHtml(s, t, m) {
-    var one = s.single || { s1: '', s2: '' };
-    var a = parseInt(one.s1, 10) || 0; var b = parseInt(one.s2, 10) || 0;
-    var decided = (a >= 7 && a > b) || (b >= 7 && b > a);
-    var field = function (side, name) {
-      var val = side === 1 ? one.s1 : one.s2;
-      return '<div class="field" style="margin-bottom:0"><label>' + esc(name || ('Spieler ' + side)) + '</label>' +
-        '<div style="display:flex;gap:6px;align-items:center"><button type="button" class="icon-btn" onclick="TP.scoreStepSingle(' + side + ',-1)" aria-label="Minus">−</button>' +
-        '<input id="bum-s' + side + '" style="text-align:center;font-size:1.4rem;font-weight:900;min-width:0" type="number" min="0" max="9" inputmode="numeric" value="' + esc(val) + '" oninput="TP.scoreInputSingle(' + side + ',this.value)" placeholder="0">' +
-        '<button type="button" class="icon-btn" onclick="TP.scoreStepSingle(' + side + ',1)" aria-label="Plus">+</button></div></div>';
-    };
-    return '<div class="modal-head"><h3>🏁 Ergebnis eintragen (Bummerl)</h3><button class="icon-btn" onclick="TP.closeModal()">×</button></div>' +
-      '<div id="score-err">' + (s.error ? '<div class="error-box">' + esc(s.error) + '</div>' : '') + '</div>' +
-      '<div class="score-head"><div><div class="pn">' + esc(m.player1Name || 'Spieler 1') + '</div><div class="big-score" style="font-size:1.6rem;font-weight:900">' + a + '</div><div class="small muted">Bummerl</div></div>' +
-      '<div class="vs">gegen</div>' +
-      '<div><div class="pn">' + esc(m.player2Name || 'Spieler 2') + '</div><div class="big-score" style="font-size:1.6rem;font-weight:900">' + b + '</div><div class="small muted">Bummerl</div></div></div>' +
-      '<p class="small muted">' + esc(m.stageLabel || '') + ': Trage nur den <b>Bummerl-Endstand</b> ein – z. B. <b>7:1</b>, <b>7:3</b> oder <b>5:7</b>. Die einzelnen Partien (66 Augen, 1/2/3 Bummerl je Partie) werden nicht eingetragen. Wer 7 erreicht, gewinnt das Match. Einen laufenden Spielstand (z. B. 4:2) kannst du als Live-Zwischenstand speichern.</p>' +
-      '<h4 style="margin-top:12px">Bummerl-Endstand</h4>' +
-      '<div class="form-grid" style="align-items:end">' + field(1, m.player1Name) + field(2, m.player2Name) + '</div>' +
-      (decided ? '<div class="ok-box" style="margin-top:12px">✓ Match entschieden: <b>' + esc(a > b ? (m.player1Name || '') : (m.player2Name || '')) + '</b> gewinnt ' + a + ':' + b + ' Bummerl.</div>' : '') +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px">' +
-      '<button class="btn secondary" onclick="TP.closeModal()">Abbrechen</button>' +
-      '<button class="btn" id="score-live-btn" onclick="TP.scoreSave(true)" title="Zwischenstand für alle live sichtbar speichern">🔴 Live speichern</button>' +
-      '<button class="btn" id="score-save-btn" onclick="TP.scoreSave(false)">✓ Ergebnis speichern</button></div>' +
-      '<hr class="sep"><p class="small muted"><b>Sonderfälle:</b> Gegner nicht angetreten oder Freilos? Dann per „W.O.“ den anwesenden Spieler siegen lassen:</p>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-      '<button class="btn secondary small" onclick="TP.scoreWalkover(1)">W.O. für ' + esc(m.player1Name || 'Spieler 1') + '</button>' +
-      '<button class="btn secondary small" onclick="TP.scoreWalkover(2)">W.O. für ' + esc(m.player2Name || 'Spieler 2') + '</button>' +
-      ((m.status === 'done' || m.status === 'live') ? '<button class="btn danger small" onclick="TP.scoreResetInModal()">↩ Ergebnis zurücksetzen</button>' : '') +
-      '</div>';
   }
 
   function scoreModalHtml() {
@@ -694,12 +657,11 @@
     var t = state.detail;
     var m = s.match;
     var g = TP.GAMES[t.game] || {};
-    if (t.game === 'schnapsen') return schnapsenScoreHtml(s, t, m);
     var wins = clientWins(t, s.sets);
     var need = t.scoringConfig.setsToWin;
     var decided = wins[0] >= need || wins[1] >= need;
     var rows = s.sets.map(function (set, i) {
-      return '<div class="set-row"><span class="lbl">' + (t.game === 'tischtennis' ? 'Satz' : (t.game === 'schnapsen' ? 'Partie' : 'Spiel')) + ' ' + (i + 1) + '</span>' +
+      return '<div class="set-row"><span class="lbl">' + (t.game === 'tischtennis' ? 'Satz' : (t.game === 'schnapsen' ? 'Bummerl' : 'Spiel')) + ' ' + (i + 1) + '</span>' +
         '<span style="display:flex;gap:4px;align-items:center"><button type="button" class="icon-btn" onclick="TP.scoreStep(' + i + ',1,-1)" aria-label="Minus">−</button>' +
         '<input style="min-width:0" type="number" min="0" inputmode="numeric" value="' + esc(set.s1) + '" oninput="TP.scoreInput(' + i + ',1,this.value)" placeholder="0" aria-label="' + esc(m.player1Name || 'Spieler 1') + '">' +
         '<button type="button" class="icon-btn" onclick="TP.scoreStep(' + i + ',1,1)" aria-label="Plus">+</button></span>' +
@@ -715,13 +677,13 @@
       '<div class="vs">gegen</div>' +
       '<div><div class="pn">' + esc(m.player2Name || 'Spieler 2') + '</div><div class="big-score" style="font-size:1.6rem;font-weight:900">' + wins[1] + '</div><div class="small muted">' + g.setNounPlural + '</div></div></div>' +
       '<p class="small muted">' + esc(m.stageLabel || '') + ' · Ziel: zuerst <b>' + need + '</b> ' + (t.game === 'schnapsen' ? 'Bummerl' : (t.game === 'tischtennis' ? 'Sätze' : 'Spiele')) + ' gewinnen. ' +
-      (t.game === 'schnapsen' ? 'Partie bis 66 Augen: Verlierer 33+ = 1 Bummerl, unter 33 = 2 (Schneider), 0 = 3 (Schwarz).' : t.game === 'tischtennis' ? 'Satz bis 11, Verlängerung um 2.' : 'Spiel bis ' + t.scoringConfig.setTarget + ' Tore.') +
+      (t.game === 'schnapsen' ? 'Pro Bummerl den Spielpunkte-Endstand eintragen (z. B. 7:2, 5:7) – nicht die einzelnen Partien. Ein Bummerl endet bei 7 Spielpunkten.' : t.game === 'tischtennis' ? 'Satz bis 11, Verlängerung um 2.' : 'Spiel bis ' + t.scoringConfig.setTarget + ' Tore.') +
       ' Beispiel: ' + esc(g.example) + '</p>' +
-      '<h4 style="margin-top:12px">' + (t.game === 'tischtennis' ? 'Sätze' : 'Spiele') + ' eintragen</h4>' +
+      '<h4 style="margin-top:12px">' + (t.game === 'tischtennis' ? 'Sätze' : (t.game === 'schnapsen' ? 'Bummerl' : 'Spiele')) + ' eintragen</h4>' +
       '<div class="small muted" style="display:grid;grid-template-columns:86px 1fr 28px 1fr;gap:8px;margin-bottom:6px"><span></span><span class="center">' + esc(m.player1Name || 'Spieler 1') + '</span><span></span><span class="center">' + esc(m.player2Name || 'Spieler 2') + '</span></div>' +
       '<div id="score-rows">' + rows + '</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 4px">' +
-      '<button type="button" class="btn secondary small" onclick="TP.scoreAddSet()">+ ' + (t.game === 'tischtennis' ? 'Satz' : 'Spiel') + ' hinzufügen</button>' +
+      '<button type="button" class="btn secondary small" onclick="TP.scoreAddSet()">+ ' + (t.game === 'tischtennis' ? 'Satz' : (t.game === 'schnapsen' ? 'Bummerl' : 'Spiel')) + ' hinzufügen</button>' +
       '<button type="button" class="btn ghost small" onclick="TP.scoreRemoveLast()">Letzte Zeile löschen</button></div>' +
       (decided ? '<div class="ok-box">✓ Match entschieden: <b>' + esc(wins[0] > wins[1] ? (m.player1Name || '') : (m.player2Name || '')) + '</b> gewinnt ' + wins[0] + ':' + wins[1] + '.</div>' : '') +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:14px">' +
@@ -748,10 +710,7 @@
     var m = (state.detail.matches || []).find(function (x) { return String(x.id) === String(matchId); });
     if (!m) return;
     var sets = (m.sets && m.sets.length) ? m.sets.map(function (s) { return { s1: String(s.s1), s2: String(s.s2) }; }) : [{ s1: '', s2: '' }];
-    var single = { s1: '', s2: '' };
-    if (m.score1 !== null && m.score1 !== undefined) single = { s1: String(m.score1), s2: String(m.score2) };
-    else if (sets.length === 1 && state.detail.game === 'schnapsen') single = { s1: sets[0].s1, s2: sets[0].s2 };
-    TP._score = { match: m, sets: sets, single: single, error: '' };
+    TP._score = { match: m, sets: sets, error: '' };
     renderScoreModal();
   };
   TP.scoreInput = function (i, side, val) {
@@ -762,22 +721,6 @@
     var nums = document.querySelectorAll('.score-head .big-score');
     if (nums[0]) nums[0].textContent = wins[0];
     if (nums[1]) nums[1].textContent = wins[1];
-  };
-  TP.scoreInputSingle = function (side, val) {
-    var s = TP._score; if (!s) return;
-    if (side === 1) s.single.s1 = val; else s.single.s2 = val;
-    var nums = document.querySelectorAll('.score-head .big-score');
-    if (nums[0]) nums[0].textContent = parseInt(s.single.s1, 10) || 0;
-    if (nums[1]) nums[1].textContent = parseInt(s.single.s2, 10) || 0;
-  };
-  TP.scoreStepSingle = function (side, delta) {
-    var s = TP._score; if (!s) return;
-    var cur = side === 1 ? s.single.s1 : s.single.s2;
-    var n = (parseInt(cur, 10) || 0) + delta;
-    if (n < 0) n = 0; if (n > 9) n = 9;
-    if (side === 1) s.single.s1 = String(n); else s.single.s2 = String(n);
-    renderScoreModal();
-    var el = $('bum-s' + side); if (el) el.focus();
   };
   TP.scoreStep = function (i, side, delta) {
     var s = TP._score; if (!s) return;
@@ -804,19 +747,6 @@
   };
   TP.scoreSave = function (live) {
     var s = TP._score; if (!s) return;
-    if (state.detail.game === 'schnapsen') {
-      var one = s.single || { s1: '', s2: '' };
-      if (one.s1 === '' || one.s2 === '' || one.s1 === null || one.s2 === null) {
-        s.error = 'Bitte den Bummerl-Endstand eintragen (z. B. 7:3).'; renderScoreModal(); return;
-      }
-      api('/api/matches/' + s.match.id + '/result', { method: 'POST', body: { sets: [{ s1: Number(one.s1), s2: Number(one.s2) }], live: !!live } })
-        .then(function (d) {
-          TP.closeModal();
-          TP.toast(live ? 'Live-Zwischenstand gespeichert – alle sehen ihn sofort.' : 'Ergebnis gespeichert. ✓');
-          applyDetail(d);
-        }).catch(function (e) { s.error = e.message; renderScoreModal(); });
-      return;
-    }
     var clean = s.sets.filter(function (x) { return !(x.s1 === '' && x.s2 === ''); })
       .map(function (x) { return { s1: x.s1 === '' ? null : Number(x.s1), s2: x.s2 === '' ? null : Number(x.s2) }; });
     if (!clean.length) { s.error = 'Bitte mindestens einen Satz / ein Spiel eintragen.'; renderScoreModal(); return; }
@@ -867,7 +797,7 @@
       (played ? '<p class="small muted">Nach dem ersten Ergebnis sind die Regeln gesperrt (fairnesshalber).</p>' : '') +
       '<div class="form-grid">' +
       '<div class="field"><label for="ed-target">Ziel pro ' + g.setNoun + '</label><input id="ed-target" type="number" min="1" value="' + t.scoringConfig.setTarget + '"' + (played || t.game === 'schnapsen' ? ' disabled' : '') + '></div>' +
-      '<div class="field"><label for="ed-towin">' + (t.game === 'schnapsen' ? 'Bummerl-Ziel (fix)' : 'Matchziel (Satzgewinne)') + '</label><input id="ed-towin" type="number" min="1" max="7" value="' + t.scoringConfig.setsToWin + '"' + (played || t.game === 'schnapsen' ? ' disabled' : '') + '></div>' +
+      '<div class="field"><label for="ed-towin">' + (t.game === 'schnapsen' ? 'Bummerl-Ziel: gewonnene Bummerl (1–3)' : 'Matchziel (Satzgewinne)') + '</label><input id="ed-towin" type="number" min="1" max="' + (t.game === 'schnapsen' ? 3 : 7) + '" value="' + t.scoringConfig.setsToWin + '"' + (played ? ' disabled' : '') + '></div>' +
       '<div class="field"><label for="ed-pw">Punkte bei Sieg (Gruppe)</label><input id="ed-pw" type="number" min="0" step="1" value="' + t.scoringConfig.pointsWin + '"' + (played ? ' disabled' : '') + '></div>' +
       '<div class="field"><label for="ed-pl">Punkte bei Niederlage</label><input id="ed-pl" type="number" min="0" step="1" value="' + t.scoringConfig.pointsLoss + '"' + (played ? ' disabled' : '') + '></div></div>' +
       '<div class="field"><label for="ed-status">Status</label><select id="ed-status">' +

@@ -152,19 +152,21 @@ check('create schnapsen KO 5p', r.status===201, JSON.stringify(r.data).slice(0,2
 const sn = r.data.tournament;
 const byes = sn.matches.filter(m=>m.status==='bye');
 check('schnapsen byes for top seeds (3 byes pad to 8)', byes.length===3, 'byes='+byes.length+' total='+sn.matches.length+' statuses='+sn.matches.map(m=>m.status).join(','));
-// schnapsen: only the final Bummerl score is entered (no individual parties)
+// schnapsen: per-Bummerl scores entered (7:2, 5:7, ...), match to 2 won Bummerl, no individual parties
 let sm = sn.matches.find(m=>m.status==='ready');
 r = await req('POST',`/api/matches/${sm.id}/result`,{sets:[{s1:7,s2:7}]});
-check('schnapsen 7:7 rejected (both >=7)', r.status===400, JSON.stringify(r.data).slice(0,140));
-r = await req('POST',`/api/matches/${sm.id}/result`,{sets:[{s1:66,s2:47},{s1:66,s2:20}]});
-check('schnapsen individual parties rejected (final score only)', r.status===400, JSON.stringify(r.data).slice(0,160));
-r = await req('POST',`/api/matches/${sm.id}/result`,{sets:[{s1:6,s2:3}]});
-check('schnapsen unfinished 6:3 rejected (400)', r.status===400, JSON.stringify(r.data).slice(0,160));
-r = await req('POST',`/api/matches/${sm.id}/result`,{sets:[{s1:4,s2:2}], live:true});
-check('schnapsen live intermediate 4:2 saved', r.status===200 && r.data.tournament.matches.find(m=>m.id===sm.id).status==='live', JSON.stringify(r.data).slice(0,160));
-r = await req('POST',`/api/matches/${sm.id}/result`,{sets:[{s1:7,s2:3}]});
-check('schnapsen final 7:3 done', r.status===200 && r.data.tournament.matches.find(m=>m.id===sm.id).score1===7 && r.data.tournament.matches.find(m=>m.id===sm.id).status==='done', JSON.stringify(r.data).slice(0,200));
-
+check('schnapsen Bummerl 7:7 invalid (both >=7)', r.status===400, JSON.stringify(r.data).slice(0,160));
+r = await req('POST',`/api/matches/${sm.id}/result`,{sets:[{s1:66,s2:47}]});
+check('schnapsen partie score 66:47 rejected', r.status===400, JSON.stringify(r.data).slice(0,160));
+r = await req('POST',`/api/matches/${sm.id}/result`,{sets:[{s1:7,s2:2}]});
+check('schnapsen one Bummerl does not finish first-to-2 match (400)', r.status===400, JSON.stringify(r.data).slice(0,160));
+r = await req('POST',`/api/matches/${sm.id}/result`,{sets:[{s1:7,s2:2},{s1:4,s2:2}], live:true});
+check('schnapsen live: Bummerl 7:2 + current 4:2 saved, match score 1:0', r.status===200 && r.data.tournament.matches.find(m=>m.id===sm.id).status==='live' && r.data.tournament.matches.find(m=>m.id===sm.id).score1===1, JSON.stringify(r.data).slice(0,200));
+r = await req('POST',`/api/matches/${sm.id}/result`,{sets:[{s1:7,s2:2},{s1:5,s2:7},{s1:7,s2:4}]});
+{
+  const fm = r.data.tournament && r.data.tournament.matches.find(m=>m.id===sm.id);
+  check('schnapsen 7:2,5:7,7:4 -> done, Bummerlstand 2:1', r.status===200 && fm && fm.status==='done' && fm.score1===2 && fm.score2===1, JSON.stringify(fm).slice(0,200));
+}
 // --- Drehfussball double elimination 8 ---
 r = await req('POST','/api/tournaments',{
   name:'Drehfuss DE '+S, game:'drehfussball', format:'double-elimination',

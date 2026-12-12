@@ -5,13 +5,16 @@ const GAMES = {
     shortLabel: 'Schnapsen',
     icon: '♠',
     color: '#7c3aed',
-    defaults: { setTarget: 66, winByTwo: false, setsToWin: 7, bummerlTarget: 7, pointsWin: 2, pointsLoss: 0, goalsToWinSet: 66 },
-    setTargetLabel: 'Punkteziel pro Spiel (z. B. 66)',
-    scoreLabel1: 'Augen',
-    scoreLabel2: 'Augen',
-    setNoun: 'Partie',
-    help: '2er Schnapsen wird auf Bummerl gespielt (fix 7): Ein Match besteht aus mehreren Partien bis 66 Augen, der Sieger jeder Partie erhält 1–3 Bummerl (Verlierer 33+ Augen: 1, unter 33: 2 „Schneider“, 0: 3 „Schwarz“). Eingegeben wird nur der fertige Bummerl-Endstand des Matchs (z. B. 7:3) – die einzelnen Partien werden nicht eingetragen. Wer 7 Bummerl erreicht, gewinnt das Match. In der Tabelle zählt bei Gleichstand die Bummerldifferenz.',
-    example: 'Bummerl-Endstand: 7:1 · 7:3 · 5:7  →  Seite mit 7 gewinnt das Match',
+    // Terminology: Partie (bis 66 Augen, 1-3 Spielpunkte) -> Bummerl (bis 7 Spielpunkte)
+    // -> Match (bis zur konfigurierbaren Zahl gewonnener Bummerl, 1-3).
+    // Entered are only the per-Bummerl scores (e.g. 7:2), never individual parties.
+    defaults: { setTarget: 66, winByTwo: false, setsToWin: 2, bummerlTarget: 2, pointsWin: 2, pointsLoss: 0, goalsToWinSet: 66 },
+    setTargetLabel: 'Partie-Ziel (nur zur Erklärung)',
+    scoreLabel1: 'Spielpunkte',
+    scoreLabel2: 'Spielpunkte',
+    setNoun: 'Bummerl',
+    help: '2er Schnapsen: Ein Match wird auf eine konfigurierbare Zahl gewonnener Bummerl gespielt (1–3, im Turnier meist 2). Ein Bummerl besteht aus mehreren Partien bis 66 Augen – pro Partie gibt es 1–3 Spielpunkte (Verlierer 33+ Augen: 1, unter 33: 2 „Schneider“, 0: 3 „Schwarz“). Eingegeben wird für jedes Bummerl nur sein Spielpunkte-Endstand (z. B. 7:2 oder 5:7) – die einzelnen Partien werden nie eingetragen. Wer die Zielzahl an Bummerln erreicht, gewinnt das Match. Tabellen-Ranking: Siege → Punktedifferenz (Spielpunkte) → Direktvergleich.',
+    example: 'Bummerl 1: 7:2 · Bummerl 2: 5:7 · Bummerl 3: 7:4  →  Matchstand 2:1 Bummerl',
   },
   tischtennis: {
     key: 'tischtennis',
@@ -46,7 +49,7 @@ const GAMES = {
 function normalizeScoring(gameKey, raw) {
   const base = Object.assign({}, (GAMES[gameKey] || GAMES.tischtennis).defaults, raw || {});
   base.setTarget = Math.max(1, parseInt(base.setTarget, 10) || base.setTarget || 11);
-  if (gameKey === 'schnapsen') { base.setTarget = 66; base.setsToWin = 7; base.bummerlTarget = 7; }
+  if (gameKey === 'schnapsen') { base.setTarget = 66; base.setsToWin = Math.min(3, Math.max(1, parseInt(base.setsToWin, 10) || 2)); base.bummerlTarget = base.setsToWin; }
   else base.setsToWin = Math.max(1, parseInt(base.setsToWin, 10) || 2);
   base.pointsWin = (base.pointsWin === undefined || base.pointsWin === null || base.pointsWin === '') ? 2 : Number(base.pointsWin);
   base.pointsLoss = (base.pointsLoss === undefined || base.pointsLoss === null || base.pointsLoss === '') ? 0 : Number(base.pointsLoss);
@@ -67,7 +70,7 @@ function isCompleteSet(gameKey, cfg, a, b) {
     }
     return hi === cfg.setTarget && lo < cfg.setTarget;
   }
-  if (gameKey === 'schnapsen') return hi >= 66 && lo < 66;
+  if (gameKey === 'schnapsen') return hi >= 7 && lo < 7;
   // drehfussball
   if (cfg.winByTwo) {
     if (hi < cfg.setTarget) return false;
@@ -80,8 +83,8 @@ function isCompleteSet(gameKey, cfg, a, b) {
 function isPartialSet(gameKey, cfg, a, b) {
   if (a === null || b === null || a === undefined || b === undefined) return false;
   if (isCompleteSet(gameKey, cfg, a, b)) return false;
-  if (gameKey === 'schnapsen') return a < 66 && b < 66;
   const hi = Math.max(a, b); const lo = Math.min(a, b);
+  if (gameKey === 'schnapsen') return true; // any non-completed Bummerl score can be an intermediate state
   if (cfg.winByTwo) {
     // reachable in-progress states: still below target, or in the deuce zone (diff < 2)
     if (hi < cfg.setTarget) return true;
@@ -117,28 +120,49 @@ function evaluateSets(gameKey, rawCfg, sets, opts) {
   if (!clean.length) return { valid: false, error: 'Bitte mindestens einen Satz / ein Spiel eintragen.' };
   if (clean.length > 15) return { valid: false, error: 'Zu viele Sätze eingetragen.' };
 
-  // Schnapsen: only the final Bummerl score is entered (e.g. 7:3), no individual parties.
+  // Schnapsen: entered are the per-Bummerl Spielpunkte scores (e.g. 7:2, 5:7),
+  // never individual parties. Match is won at the configured number of won Bummerl (1-3).
   if (gameKey === 'schnapsen') {
-    if (clean.length !== 1) {
-      return { valid: false, error: 'Bitte nur den Bummerl-Endstand des Matchs eingeben (z. B. 7:3) – nicht die einzelnen Partien.' };
+    const target = cfg.setsToWin;
+    const setWinners = [];
+    const setAwards = [];
+    let bWins1 = 0; let bWins2 = 0; let pts1 = 0; let pts2 = 0;
+    for (let i = 0; i < clean.length; i++) {
+      const a = clean[i].s1; const b = clean[i].s2;
+      if (bWins1 >= target || bWins2 >= target) {
+        return { valid: false, error: 'Das Match war bereits entschieden – bitte keine weiteren Bummerl eintragen.' };
+      }
+      const hi = Math.max(a, b); const lo = Math.min(a, b);
+      const completed = hi >= 7 && lo < 7;
+      if (completed) {
+        if (hi > 9) {
+          return { valid: false, error: 'Ungültiger Bummerlstand ' + a + ':' + b + ' – ein Bummerl endet bei 7 Spielpunkten (maximal 9 durch eine 3-Punkte-Partie).' };
+        }
+        const side = a > b ? 1 : 2;
+        setWinners.push(side); setAwards.push(side);
+        if (side === 1) bWins1++; else bWins2++;
+        pts1 += a; pts2 += b;
+      } else {
+        const isLast = i === clean.length - 1;
+        if (!isLast || !opts.allowPartialLast) {
+          if (a >= 7 && b >= 7) {
+            return { valid: false, error: 'Bummerl ' + (i + 1) + ' (' + a + ':' + b + ') ist ungültig – beide Spieler können nicht 7 oder mehr Spielpunkte haben, das Bummerl endet beim ersten Erreichen von 7.' };
+          }
+          return { valid: false, error: 'Bummerl ' + (i + 1) + ' ist noch nicht beendet (Stand ' + a + ':' + b + ') – ein Bummerl endet bei 7 Spielpunkten. Für einen Zwischenstand speichere als „Live“.' };
+        }
+        setWinners.push(null); setAwards.push(0);
+        pts1 += a; pts2 += b;
+      }
     }
-    const a = clean[0].s1; const b = clean[0].s2;
-    if (a >= 7 && b >= 7) {
-      return { valid: false, error: 'Beide Spieler können nicht 7 oder mehr Bummerl haben – das Match endet, sobald jemand 7 erreicht.' };
-    }
-    const hi = Math.max(a, b);
-    if (hi > 9) {
-      return { valid: false, error: 'Ungültiger Bummerlstand ' + a + ':' + b + ' – möglich sind maximal 9 Bummerl (6 + 3 durch eine Schwarz-Partie).' };
-    }
-    const winnerSide = a >= 7 ? 1 : (b >= 7 ? 2 : null);
-    if (!winnerSide && !opts.allowUnfinished) {
+    const winnerSide0 = bWins1 >= target ? 1 : (bWins2 >= target ? 2 : null);
+    if (!winnerSide0 && !opts.allowUnfinished) {
       return {
         valid: false,
-        error: 'Das Match ist noch nicht entschieden: Es steht ' + a + ':' + b + ' Bummerl. Benötigt werden 7 Bummerl. Für einen Zwischenstand speichere als „Live“.',
-        clean, setWinners: [null], setAwards: [0], wins1: a, wins2: b, winnerSide: null,
+        error: 'Das Match ist noch nicht entschieden: Bummerlstand ' + bWins1 + ':' + bWins2 + '. Benötigt werden ' + target + ' gewonnene Bummerl (z. B. 7:2 pro Bummerl eintragen). Für einen Zwischenstand speichere als „Live“.',
+        clean, setWinners, setAwards, wins1: bWins1, wins2: bWins2, points1: pts1, points2: pts2, winnerSide: null,
       };
     }
-    return { valid: true, clean, setWinners: [winnerSide], setAwards: [winnerSide ? Math.min(a, b) : 0], wins1: a, wins2: b, winnerSide };
+    return { valid: true, clean, setWinners, setAwards, wins1: bWins1, wins2: bWins2, points1: pts1, points2: pts2, winnerSide: winnerSide0 };
   }
 
   const setWinners = [];
@@ -190,8 +214,8 @@ function setErrorText(gameKey, cfg, a, b) {
     return 'Satz ' + a + ':' + b + ' wäre bereits früher beendet gewesen – bitte prüfen.';
   }
   if (gameKey === 'schnapsen') {
-    if (a >= 66 && b >= 66) return 'Beim Schnapsen können nicht beide 66 oder mehr Punkte haben.';
-    return 'Partie ' + a + ':' + b + ' ist noch nicht beendet – eine Seite muss 66 Augen erreichen.';
+    if (a >= 7 && b >= 7) return 'Beim Schnapsen können nicht beide Spieler 7 oder mehr Spielpunkte in einem Bummerl haben.';
+    return 'Bummerl ' + a + ':' + b + ' ist noch nicht beendet – eine Seite muss 7 Spielpunkte erreichen.';
   }
   // drehfussball
   if (a === b) return 'Spielstand ' + a + ':' + b + ' ist ungültig.';

@@ -48,7 +48,7 @@
     // sync scoring sub-object
     w.scoring = {
       setTarget: w.game === 'schnapsen' ? 66 : (parseInt(w.scoring_setTarget, 10) || TP.GAMES[w.game].defaults.setTarget),
-      setsToWin: w.game === 'schnapsen' ? 7 : (parseInt(w.scoring_setsToWin, 10) || TP.GAMES[w.game].defaults.setsToWin),
+      setsToWin: w.game === 'schnapsen' ? Math.min(3, Math.max(1, parseInt(w.scoring_setsToWin, 10) || 2)) : (parseInt(w.scoring_setsToWin, 10) || TP.GAMES[w.game].defaults.setsToWin),
       pointsWin: w.scoring_pointsWin === undefined || w.scoring_pointsWin === '' ? 2 : Number(w.scoring_pointsWin),
       pointsLoss: w.scoring_pointsLoss === undefined || w.scoring_pointsLoss === '' ? 0 : Number(w.scoring_pointsLoss),
     };
@@ -123,13 +123,13 @@
       '<h3 style="margin-top:18px">Wertungsregeln für ' + esc(g.label) + '</h3>' +
       '<div class="help-box" id="wz-game-help">' + g.help + '<br><span class="muted small">Beispiel: ' + esc(g.example) + '</span></div>' +
       '<div class="form-grid" style="margin-top:12px">' +
-      '<div class="field"><label for="wz-setTarget">' + (w.game === 'drehfussball' ? 'Toreziel pro Spiel' : w.game === 'schnapsen' ? 'Partie-Ziel (fix, zur Info)' : 'Punkteziel pro Satz') + '</label>' +
+      '<div class="field"><label for="wz-setTarget">' + (w.game === 'drehfussball' ? 'Toreziel pro Spiel' : w.game === 'schnapsen' ? 'Partie-Ziel (Erklärung, wird nicht eingetragen)' : 'Punkteziel pro Satz') + '</label>' +
       (w.game === 'schnapsen'
-        ? '<input id="wz-setTarget" type="text" value="66 Augen (fix)" disabled>'
+        ? '<input id="wz-setTarget" type="text" value="66 Augen – nur Info" disabled>'
         : '<input id="wz-setTarget" type="number" min="1" value="' + esc(w.scoring.setTarget) + '">') +
-      '<div class="hint">' + (w.game === 'schnapsen' ? 'Nur zur Info: Eine Partie endet bei 66 Augen. Eingegeben wird nur der Bummerl-Endstand.' : w.game === 'tischtennis' ? 'Verlängerung um 2 bei Gleichstand ist fest eingestellt.' : 'Üblich sind 5 Tore (schnell) oder 10 Tore (lang).') + '</div></div>' +
+      '<div class="hint">' + (w.game === 'schnapsen' ? 'Nur zur Erklärung: Eine Partie endet bei 66 Augen – eingetragen werden nur die Bummerl-Endstände (Spielpunkte).' : w.game === 'tischtennis' ? 'Verlängerung um 2 bei Gleichstand ist fest eingestellt.' : 'Üblich sind 5 Tore (schnell) oder 10 Tore (lang).') + '</div></div>' +
       (w.game === 'schnapsen'
-        ? '<div class="field"><label for="wz-setsToWin">Match gewinnt, wer zuerst … Bummerl gewinnt</label><input id="wz-setsToWin" type="text" value="7 Bummerl (fix)" disabled><div class="hint">Eingegeben wird nur der Bummerl-Endstand (z. B. 7:3) – nicht die einzelnen Partien.</div></div>'
+        ? '<div class="field"><label for="wz-setsToWin">Match gewinnt, wer zuerst … Bummerl gewinnt</label><select id="wz-setsToWin">' + [1, 2, 3].map(function (n) { return '<option value="' + n + '"' + (String(w.scoring.setsToWin) === String(n) ? ' selected' : '') + '>' + n + ' Bummerl' + (n === 2 ? ' (Turnier-Standard)' : n === 1 ? ' (einzelnes Bummerl)' : '') + '</option>'; }).join('') + '</select><div class="hint">Pro Bummerl wird nur sein Spielpunkte-Endstand eingetragen (z. B. 7:2) – nie die einzelnen Partien.</div></div>'
         : '<div class="field"><label for="wz-setsToWin">Match gewinnt, wer zuerst … ' + (w.game === 'tischtennis' ? 'Sätze' : 'Spiele') + ' gewinnt</label>' +
       '<select id="wz-setsToWin">' + [1, 2, 3, 4].map(function (n) {
         var bo = n === 1 ? 'Einzelspiel' : 'Best of ' + (n * 2 - 1);
@@ -251,7 +251,7 @@
       '<div class="k"><span>Modus</span><b>' + esc(fmt.label) + '</b></div>' +
       '<div class="k"><span>Teilnehmer</span><b>' + c.total + '</b></div>' +
       '<div class="k"><span>Setzreihenfolge</span><b>' + (w.seeding === 'random' ? 'Zufällig' : w.seeding === 'name' ? 'Alphabetisch' : 'Wie ausgewählt') + '</b></div>' +
-      '<div class="k"><span>Matchziel</span><b>' + (w.game === 'schnapsen' ? 'Zuerst 7 Bummerl (fix)' : 'Zuerst ' + w.scoring.setsToWin + ' ' + (w.game === 'tischtennis' ? 'Sätze' : 'Spiele')) + '</b></div>' +
+      '<div class="k"><span>Matchziel</span><b>Zuerst ' + w.scoring.setsToWin + ' ' + (w.game === 'schnapsen' ? 'Bummerl (gewonnene Bummerl)' : (w.game === 'tischtennis' ? 'Sätze' : 'Spiele')) + '</b></div>' +
       '<div class="k"><span>pro ' + g.setNoun + '</span><b>bis ' + w.scoring.setTarget + ' ' + g.unit + '</b></div>' +
       '<div class="k"><span>Preisgeld</span><b>' + TP.money(pool) + '</b></div>' +
       '<div class="k"><span>Startgeld</span><b>' + TP.money(Number(w.entryFee) || 0) + '</b></div>' +
